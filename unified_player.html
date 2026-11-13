@@ -19,6 +19,10 @@
     input[type=file],button,select { color:var(--text); background:#fff; border:1px solid #b9c0c8; border-radius:3px; padding:7px 8px; }
     button { cursor:pointer; }
     button:hover { border-color:var(--blue); }
+    .file-picker { display:flex; align-items:center; gap:8px; min-height:34px; border:1px solid #b9c0c8; background:#fff; padding:3px; }
+    .file-picker button { border:0; background:#f3f4f6; padding:6px 10px; }
+    .file-picker button:hover { background:#e8eefc; }
+    .file-name { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .hint { grid-column:1/-1; font-size:13px; }
     .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start; }
     .stage { position:relative; background:#e9ecef; border:1px solid var(--line); border-radius:4px; overflow:hidden; min-height:300px; }
@@ -56,11 +60,11 @@
   <section class="toolbar">
     <div class="field">
       <label for="videoFile">Video file</label>
-      <input id="videoFile" type="file" accept="video/*">
+      <div class="file-picker"><input id="videoFile" type="file" accept="video/*" hidden><button id="videoButton" type="button">Choose video</button><span id="videoName">No file selected</span></div>
     </div>
     <div class="field">
       <label for="labelFile">Annotation file (JSON, JSONL, CSV, or TSV)</label>
-      <input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain">
+      <div class="file-picker"><input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain" hidden><button id="labelButton" type="button">Choose annotations</button><span id="labelName">No file selected</span></div>
     </div>
     <p class="hint">The player infers fields from JSON, JSONL, CSV, or TSV and converts them to a common structure. Uncertain fields remain visible in the raw record panel. Records may contain time, labels, boxes, relations, and supervision masks.</p>
   </section>
@@ -347,8 +351,9 @@
     else setStatus(`Detected: ${state.formatSummary}; loaded ${state.records.length} records`,'');
     draw();
   }
-  $('videoFile').addEventListener('change',e=>{ const file=e.target.files[0]; if (!file) return; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`Video file: ${file.name}`; applyVideoFilter(); setStatus('Reading video metadata…'); });
-  $('labelFile').addEventListener('change',async e=>{ const file=e.target.files[0]; if (!file) return; try { parseRecords(await file.text(),file.name); } catch (err) { setStatus(err.message,'error'); } });
+  $('videoButton').onclick=()=>$('videoFile').click(); $('labelButton').onclick=()=>$('labelFile').click();
+  $('videoFile').addEventListener('change',e=>{ const file=e.target.files[0]; if (!file) return; $('videoName').textContent=file.name; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`Video file: ${file.name}`; applyVideoFilter(); setStatus('Reading video metadata…'); });
+  $('labelFile').addEventListener('change',async e=>{ const file=e.target.files[0]; if (!file) return; $('labelName').textContent=file.name; try { parseRecords(await file.text(),file.name); } catch (err) { setStatus(err.message,'error'); } });
   video.addEventListener('loadedmetadata',()=>{ state.duration=video.duration||0; $('scrubber').max=state.duration; $('scrubber').disabled=false; $('clock').textContent=`00:00.000 / ${fmt(state.duration)}`; resizeCanvas(); applyVideoFilter(); });
   video.addEventListener('loadeddata',resizeCanvas); video.addEventListener('resize',resizeCanvas);
   video.addEventListener('timeupdate',()=>{ $('scrubber').value=video.currentTime; $('clock').textContent=`${fmt(video.currentTime)} / ${fmt(video.duration)}`; draw(); });
