@@ -1,17 +1,17 @@
-# 通用视频标注播放器
+# Unified Video Annotation Player
 
-这是一个不依赖后端和前端框架的单文件视频标注播放器。选择一个视频和一个标注文件后，页面会自动识别常见标注字段，并按时间播放标签、空间框和关系。
+A standalone browser player for synchronized video annotations. It requires no backend, database, or frontend framework. Select a video and an annotation file, and the player displays labels, temporal segments, bounding boxes, and relations during playback.
 
-## 使用
+## Usage
 
-直接打开 `unified_player.html`，选择：
+Open `unified_player.html` and select:
 
-1. 一个本地视频文件；
-2. 一个 JSON、JSONL、CSV 或 TSV 标注文件。
+1. A local video file.
+2. An annotation file in JSON, JSONL, CSV, or TSV format.
 
-播放器支持时间段、时间戳、帧号加 FPS、动作/步骤标签、叙述/对话、`bbox`/`xywh` 空间框和常见手物关系字段。一个标注文件包含多个视频时，会优先按所选视频文件名匹配 `source_media`。
+The player infers common field names and converts them into a shared representation. It supports temporal intervals, timestamps, frame indices with FPS, action and step labels, narration, dialogue, `bbox`/`xywh` boxes, and common hand-object relations. If one annotation file contains records for multiple videos, the player first matches the selected video by the basename in `source_media`.
 
-## 输入示例
+## Example input
 
 ```json
 [
@@ -28,4 +28,14 @@
 ]
 ```
 
-播放器的自动转换是启发式的。对于完全自定义的嵌套结构，需要补充字段映射规则；无法确定的字段会保留在原始记录区域。
+## Automatic format detection
+
+The player recognizes common aliases such as `start/end`, `onset/offset`, `timestamp`, `frame_id`, `fps`, `action`, `step`, `label`, `video_path`, `bbox`, `xywh`, `relations`, and `interactions`. It also parses CSV/TSV files whose first row contains column names.
+
+The conversion is heuristic. For a fully custom nested format, the player keeps the original record visible and reports a partial conversion instead of guessing the meaning of unknown fields. Add a dedicated mapping rule when exact semantics are required.
+
+## Files
+
+- `unified_player.html`: the standalone player.
+- `USAGE.md`: supported formats and the input schema.
+- `example_annotations.json`: minimal sample annotation file.

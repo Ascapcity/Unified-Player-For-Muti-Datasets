@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>统一视频标注播放器</title>
+  <title>Unified Video Annotation Player</title>
   <style>
     :root { color-scheme: light; --bg:#f5f6f7; --panel:#ffffff; --panel2:#fafafa; --line:#d5d9de; --text:#202124; --muted:#68717c; --blue:#2563eb; --green:#176b3a; --yellow:#9a6700; --red:#b42318; }
     * { box-sizing: border-box; }
@@ -50,45 +50,45 @@
 </head>
 <body>
 <main>
-  <h1>统一视频标注播放器</h1>
-  <p>选择一个视频和一个 JSON/JSONL 标注文件，播放器会根据时间段、时间戳或帧号实时显示标签、框和关系。</p>
+  <h1>Unified Video Annotation Player</h1>
+  <p>Select a video and an annotation file. The player displays labels, boxes, and relations in sync with intervals, timestamps, or frame indices.</p>
 
   <section class="toolbar">
     <div class="field">
-      <label for="videoFile">视频文件</label>
+      <label for="videoFile">Video file</label>
       <input id="videoFile" type="file" accept="video/*">
     </div>
     <div class="field">
-      <label for="labelFile">标注文件（JSON 或 JSONL）</label>
+      <label for="labelFile">Annotation file (JSON, JSONL, CSV, or TSV)</label>
       <input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain">
     </div>
-    <p class="hint">播放器会先识别 JSON/JSONL/CSV/TSV 的字段，再转换为统一结构；无法确定的字段会保留在原始记录中并在状态区提示。每条记录可包含时间、标签、框、关系和监督掩码。</p>
+    <p class="hint">The player infers fields from JSON, JSONL, CSV, or TSV and converts them to a common structure. Uncertain fields remain visible in the raw record panel. Records may contain time, labels, boxes, relations, and supervision masks.</p>
   </section>
 
   <div class="layout">
     <section>
       <div class="stage" id="stage">
-        <div class="empty" id="empty">请先选择视频文件和标注文件</div>
+        <div class="empty" id="empty">Choose a video file and an annotation file to begin.</div>
         <video id="video" controls playsinline hidden></video>
         <canvas id="overlay" hidden></canvas>
       </div>
       <div class="controls">
-        <button id="play" type="button">播放</button>
+        <button id="play" type="button">Play</button>
         <input id="scrubber" type="range" min="0" max="0" value="0" step="0.001" disabled>
         <span class="time" id="clock">00:00.000 / 00:00.000</span>
-        <select id="speed" aria-label="播放速度">
+        <select id="speed" aria-label="Playback speed">
           <option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option>
         </select>
       </div>
       <div class="timeline" id="timeline"></div>
-      <div class="legend">黄色标记表示标注记录的时间戳或区间起点。实时覆盖层只显示当前时间匹配的记录。</div>
+      <div class="legend">Yellow markers show annotation timestamps or interval starts. The overlay displays records matching the current playback time.</div>
     </section>
 
     <aside class="side">
-      <div class="panel"><h2>状态</h2><div id="status" class="status">等待输入文件</div><div id="fileMeta" class="meta"></div></div>
-      <div class="panel"><h2>当前标注</h2><div id="current"></div></div>
-      <div class="panel"><h2>记录列表</h2><div id="recordList" class="record-list"></div></div>
-      <div class="panel"><h2>原始记录</h2><pre id="raw">暂无</pre></div>
+      <div class="panel"><h2>Status</h2><div id="status" class="status">Waiting for input files</div><div id="fileMeta" class="meta"></div></div>
+      <div class="panel"><h2>Current annotation</h2><div id="current"></div></div>
+      <div class="panel"><h2>Records</h2><div id="recordList" class="record-list"></div></div>
+      <div class="panel"><h2>Raw record</h2><pre id="raw">None</pre></div>
     </aside>
   </div>
 </main>
@@ -137,7 +137,7 @@
     const rows=[];
     for (const [i,line] of text.split(/\r?\n/).entries()) {
       const s=line.trim(); if (!s) continue;
-      try { rows.push(JSON.parse(s)); } catch (e) { throw new Error(`第 ${i+1} 行不是有效 JSON`); }
+      try { rows.push(JSON.parse(s)); } catch (e) { throw new Error(`Line ${i+1} is not valid JSON`); }
     }
     return rows;
   }
@@ -194,15 +194,15 @@
     const sample=rows.slice(0,30), keys=new Set(sample.flatMap(r=>Object.keys(r||{}).map(keyName)));
     const has=aliases=>aliases.some(a=>keys.has(keyName(a)));
     const parts=[];
-    if (has(['start_sec','start_time','start','begin','onset']) || has(['start_frame','frame_start'])) parts.push('时间起点');
-    if (has(['end_sec','end_time','end','stop','finish']) || has(['end_frame','frame_end'])) parts.push('时间终点');
-    if (has(['timestamp_sec','timestamp','frame_index','frame_id','frame'])) parts.push('时间戳/帧号');
-    if (has(['action','activity','step','class','category','label','text','narration','dialogue'])) parts.push('类别或文本');
-    if (has(['boxes','bboxes','bbox','box','objects','detections'])) parts.push('空间框');
-    if (has(['relations','relationships','interactions'])) parts.push('关系');
+    if (has(['start_sec','start_time','start','begin','onset']) || has(['start_frame','frame_start'])) parts.push('start time');
+    if (has(['end_sec','end_time','end','stop','finish']) || has(['end_frame','frame_end'])) parts.push('end time');
+    if (has(['timestamp_sec','timestamp','frame_index','frame_id','frame'])) parts.push('timestamp/frame');
+    if (has(['action','activity','step','class','category','label','text','narration','dialogue'])) parts.push('label/text');
+    if (has(['boxes','bboxes','bbox','box','objects','detections'])) parts.push('boxes');
+    if (has(['relations','relationships','interactions'])) parts.push('relations');
     const ext=String(name).toLowerCase().split('.').pop();
     const type=ext==='csv'?'CSV':ext==='tsv'?'TSV':ext==='jsonl'?'JSONL':'JSON';
-    return `${type} · ${parts.length ? parts.join('、') : '未识别字段'} · ${parts.length>=2 ? '自动转换' : '部分转换'}`;
+    return `${type} · ${parts.length ? parts.join('、') : 'unrecognized fields'} · ${parts.length>=2 ? 'auto-converted' : 'partially converted'}`;
   }
   function normalizeBox(b, i) {
     if (Array.isArray(b)) return { id:String(i+1), label:'box', xywh:b.slice(0,4).map(Number) };
@@ -245,7 +245,7 @@
   function textLabel(r) {
     const l=r.labels || r.label || {};
     if (typeof l==='string') return l;
-    return String(first(l.action,l.step,l.narration,l.dialogue,l.text,l.class_name,l.class,r.action,r.label,'未命名标注'));
+    return String(first(l.action,l.step,l.narration,l.dialogue,l.text,l.class_name,l.class,r.action,r.label,'unnamed annotation'));
   }
   function normalizeRecord(raw, index) {
     const r=(raw && typeof raw==='object') ? raw : { label:String(raw) };
@@ -300,13 +300,13 @@
   }
   function renderCurrent(active) {
     const el=$('current');
-    if (!state.records.length) { el.innerHTML='<p>暂无标注</p>'; return; }
+    if (!state.records.length) { el.innerHTML='<p>No annotations.</p>'; return; }
     const rows=active.length ? active : (state.selected>=0 ? [state.records[state.selected]] : []);
-    if (!rows.length) { el.innerHTML='<p>当前时间没有匹配的标注</p>'; $('raw').textContent='暂无'; return; }
+    if (!rows.length) { el.innerHTML='<p>No annotation matches the current time.</p>'; $('raw').textContent='None'; return; }
     el.innerHTML=rows.map(r=>{
       const t=r.time.mode==='interval' ? `[${r.time.start.toFixed(3)}, ${r.time.end.toFixed(3)}) s` : r.time.mode==='timestamp' ? `timestamp=${r.time.stamp.toFixed(3)} s` : 'video-level';
       const masks=Object.entries(r.supervision).filter(([,v])=>v).map(([k])=>`<span class="badge">${k}</span>`).join('');
-      return `<strong>${escapeHtml(r.text)}</strong><div class="meta">${escapeHtml(r.id)} · ${t}</div><div>${masks||'<span class="badge off">无监督掩码</span>'}</div><div class="meta">boxes=${r.boxes.length}, relations=${r.relations.length}</div>`;
+      return `<strong>${escapeHtml(r.text)}</strong><div class="meta">${escapeHtml(r.id)} · ${t}</div><div>${masks||'<span class="badge off">No supervision mask</span>'}</div><div class="meta">boxes=${r.boxes.length}, relations=${r.relations.length}</div>`;
     }).join('<hr>');
     $('raw').textContent=JSON.stringify(rows[0].raw,null,2);
   }
@@ -330,10 +330,10 @@
     else {
       try { payload=JSON.parse(text); } catch (_) { payload=parseJsonl(text); }
     }
-    const raw=unwrap(payload); if (!raw.length) throw new Error('标注文件中没有找到可识别的记录');
+    const raw=unwrap(payload); if (!raw.length) throw new Error('No recognizable records were found in the annotation file');
     state.formatSummary=inferFormat(raw,name);
     state.allRecords=raw.map((row,i)=>normalizeRecord(canonicalize(row,i),i)).sort((a,b)=>(recordPosition(a)??-1)-(recordPosition(b)??-1)); state.labelName=name; state.selected=-1;
-    applyVideoFilter(); $('fileMeta').textContent=`标注文件：${name}`; draw();
+    applyVideoFilter(); $('fileMeta').textContent=`Annotation file: ${name}`; draw();
   }
   function basename(path) { return String(path||'').split(/[\\/]/).pop().toLowerCase(); }
   function applyVideoFilter() {
@@ -341,18 +341,18 @@
     const matched=wanted ? state.allRecords.filter(r=>basename(r.sourceMedia)===wanted) : [];
     state.records=matched.length ? matched : state.allRecords.slice(); state.selected=-1;
     renderList(); renderTimeline();
-    if (!state.allRecords.length) setStatus('标注文件中没有记录','error');
-    else if (wanted && matched.length) setStatus(`识别：${state.formatSummary}；已匹配当前视频：${matched.length}/${state.allRecords.length} 条`,'');
-    else if (wanted) setStatus(`识别：${state.formatSummary}；未按文件名匹配到视频，暂显示全部 ${state.records.length} 条`,'warn');
-    else setStatus(`识别：${state.formatSummary}；已加载 ${state.records.length} 条`,'');
+    if (!state.allRecords.length) setStatus('The annotation file contains no records','error');
+    else if (wanted && matched.length) setStatus(`Detected: ${state.formatSummary}; matched ${matched.length}/${state.allRecords.length} records`,'');
+    else if (wanted) setStatus(`Detected: ${state.formatSummary}; no filename match, showing all ${state.records.length} records`,'warn');
+    else setStatus(`Detected: ${state.formatSummary}; loaded ${state.records.length} records`,'');
     draw();
   }
-  $('videoFile').addEventListener('change',e=>{ const file=e.target.files[0]; if (!file) return; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`视频文件：${file.name}`; applyVideoFilter(); setStatus('正在读取视频元数据…'); });
+  $('videoFile').addEventListener('change',e=>{ const file=e.target.files[0]; if (!file) return; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`Video file: ${file.name}`; applyVideoFilter(); setStatus('Reading video metadata…'); });
   $('labelFile').addEventListener('change',async e=>{ const file=e.target.files[0]; if (!file) return; try { parseRecords(await file.text(),file.name); } catch (err) { setStatus(err.message,'error'); } });
   video.addEventListener('loadedmetadata',()=>{ state.duration=video.duration||0; $('scrubber').max=state.duration; $('scrubber').disabled=false; $('clock').textContent=`00:00.000 / ${fmt(state.duration)}`; resizeCanvas(); applyVideoFilter(); });
   video.addEventListener('loadeddata',resizeCanvas); video.addEventListener('resize',resizeCanvas);
   video.addEventListener('timeupdate',()=>{ $('scrubber').value=video.currentTime; $('clock').textContent=`${fmt(video.currentTime)} / ${fmt(video.duration)}`; draw(); });
-  video.addEventListener('play',()=>{ $('play').textContent='暂停'; }); video.addEventListener('pause',()=>{ $('play').textContent='播放'; });
+  video.addEventListener('play',()=>{ $('play').textContent='Pause'; }); video.addEventListener('pause',()=>{ $('play').textContent='Play'; });
   $('play').onclick=()=>video.paused ? video.play() : video.pause(); $('speed').onchange=e=>video.playbackRate=Number(e.target.value); $('scrubber').oninput=e=>{ video.currentTime=Number(e.target.value); draw(); };
   window.addEventListener('resize',resizeCanvas);
   function loop(){ if (!video.paused) draw(); requestAnimationFrame(loop); } loop();
