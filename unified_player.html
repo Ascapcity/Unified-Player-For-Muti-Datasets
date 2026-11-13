@@ -19,7 +19,8 @@
     input[type=file],button,select { color:var(--text); background:#fff; border:1px solid #b9c0c8; border-radius:3px; padding:7px 8px; }
     button { cursor:pointer; }
     button:hover { border-color:var(--blue); }
-    .file-picker { display:flex; align-items:center; gap:8px; min-height:34px; border:1px solid #b9c0c8; background:#fff; padding:3px; }
+    .file-picker { display:flex; align-items:center; gap:8px; min-height:48px; border:1px dashed #b9c0c8; background:#fff; padding:5px; transition:border-color .15s,background .15s; }
+    .file-picker.dragover { border-color:var(--blue); background:#f2f6ff; }
     .file-picker button { border:0; background:#f3f4f6; padding:6px 10px; }
     .file-picker button:hover { background:#e8eefc; }
     .file-name { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -60,11 +61,11 @@
   <section class="toolbar">
     <div class="field">
       <label for="videoFile">Video file</label>
-      <div class="file-picker"><input id="videoFile" type="file" accept="video/*" hidden><button id="videoButton" type="button">Choose video</button><span id="videoName">No file selected</span></div>
+      <div class="file-picker" id="videoDrop"><input id="videoFile" type="file" accept="video/*" hidden><button id="videoButton" type="button">Choose video</button><span class="file-name" id="videoName">or drop a video here</span></div>
     </div>
     <div class="field">
       <label for="labelFile">Annotation file (JSON, JSONL, CSV, or TSV)</label>
-      <div class="file-picker"><input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain" hidden><button id="labelButton" type="button">Choose annotations</button><span id="labelName">No file selected</span></div>
+      <div class="file-picker" id="labelDrop"><input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain" hidden><button id="labelButton" type="button">Choose annotations</button><span class="file-name" id="labelName">or drop annotations here</span></div>
     </div>
     <p class="hint">The player infers fields from JSON, JSONL, CSV, or TSV and converts them to a common structure. Uncertain fields remain visible in the raw record panel. Records may contain time, labels, boxes, relations, and supervision masks.</p>
   </section>
@@ -351,9 +352,16 @@
     else setStatus(`Detected: ${state.formatSummary}; loaded ${state.records.length} records`,'');
     draw();
   }
-  $('videoButton').onclick=()=>$('videoFile').click(); $('labelButton').onclick=()=>$('labelFile').click();
-  $('videoFile').addEventListener('change',e=>{ const file=e.target.files[0]; if (!file) return; $('videoName').textContent=file.name; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`Video file: ${file.name}`; applyVideoFilter(); setStatus('Reading video metadata…'); });
-  $('labelFile').addEventListener('change',async e=>{ const file=e.target.files[0]; if (!file) return; $('labelName').textContent=file.name; try { parseRecords(await file.text(),file.name); } catch (err) { setStatus(err.message,'error'); } });
+  function loadVideoFile(file) { if (!file) return; $('videoName').textContent=file.name; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`Video file: ${file.name}`; applyVideoFilter(); setStatus('Reading video metadata…'); }
+  async function loadLabelFile(file) { if (!file) return; $('labelName').textContent=file.name; try { parseRecords(await file.text(),file.name); } catch (err) { setStatus(err.message,'error'); } }
+  function setupDropZone(zoneId, inputId, handler) {
+    const zone=$(zoneId), input=$(inputId); zone.addEventListener('click',e=>{ if (e.target!==input && e.target.tagName!=='BUTTON') input.click(); });
+    ['dragenter','dragover'].forEach(type=>zone.addEventListener(type,e=>{ e.preventDefault(); e.stopPropagation(); zone.classList.add('dragover'); }));
+    ['dragleave','drop'].forEach(type=>zone.addEventListener(type,e=>{ e.preventDefault(); e.stopPropagation(); zone.classList.remove('dragover'); }));
+    zone.addEventListener('drop',e=>handler(e.dataTransfer.files[0])); input.addEventListener('change',e=>handler(e.target.files[0]));
+  }
+  $('videoButton').onclick=e=>{ e.stopPropagation(); $('videoFile').click(); }; $('labelButton').onclick=e=>{ e.stopPropagation(); $('labelFile').click(); };
+  setupDropZone('videoDrop','videoFile',loadVideoFile); setupDropZone('labelDrop','labelFile',loadLabelFile);
   video.addEventListener('loadedmetadata',()=>{ state.duration=video.duration||0; $('scrubber').max=state.duration; $('scrubber').disabled=false; $('clock').textContent=`00:00.000 / ${fmt(state.duration)}`; resizeCanvas(); applyVideoFilter(); });
   video.addEventListener('loadeddata',resizeCanvas); video.addEventListener('resize',resizeCanvas);
   video.addEventListener('timeupdate',()=>{ $('scrubber').value=video.currentTime; $('clock').textContent=`${fmt(video.currentTime)} / ${fmt(video.duration)}`; draw(); });
