@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>统一视频标注播放器</title>
+  <style>
+    :root { color-scheme: light; --bg:#f5f6f7; --panel:#ffffff; --panel2:#fafafa; --line:#d5d9de; --text:#202124; --muted:#68717c; --blue:#2563eb; --green:#176b3a; --yellow:#9a6700; --red:#b42318; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+    main { max-width:1500px; margin:0 auto; padding:22px; }
+    h1 { margin:0 0 6px; font-size:23px; font-weight:600; }
+    h2 { margin:0 0 10px; font-size:16px; }
+    p { margin:6px 0; color:var(--muted); }
+    .toolbar,.panel { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:14px; }
+    .toolbar { display:grid; grid-template-columns:repeat(2,minmax(250px,1fr)); gap:12px; margin:18px 0; }
+    .field { display:flex; flex-direction:column; gap:6px; }
+    label { color:#cbd5e1; font-weight:600; }
+    input[type=file],button,select { color:var(--text); background:#fff; border:1px solid #b9c0c8; border-radius:3px; padding:7px 8px; }
+    button { cursor:pointer; }
+    button:hover { border-color:var(--blue); }
+    .hint { grid-column:1/-1; font-size:13px; }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start; }
+    .stage { position:relative; background:#e9ecef; border:1px solid var(--line); border-radius:4px; overflow:hidden; min-height:300px; }
+    video { display:block; width:100%; max-height:75vh; background:#e9ecef; }
+    canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .empty { min-height:300px; display:grid; place-items:center; color:var(--muted); padding:30px; text-align:center; background:#fff; }
+    .controls { display:grid; grid-template-columns:auto 1fr auto auto; gap:10px; align-items:center; margin-top:12px; }
+    input[type=range] { width:100%; accent-color:var(--blue); }
+    .time { font-variant-numeric:tabular-nums; color:#cbd5e1; white-space:nowrap; }
+    .timeline { position:relative; height:22px; margin:5px 0 2px; }
+    .marker { position:absolute; top:5px; width:3px; height:12px; background:var(--yellow); border-radius:2px; transform:translateX(-1px); }
+    .marker:hover { background:white; }
+    .side { display:flex; flex-direction:column; gap:12px; max-height:calc(75vh + 90px); overflow:auto; }
+    .status { padding:9px 10px; border-radius:3px; background:#f3f8f4; color:var(--green); border:1px solid #c8e2d0; }
+    .status.warn { color:var(--yellow); }
+    .status.error { color:var(--red); }
+    .meta { color:var(--muted); word-break:break-word; }
+    .record-list { display:flex; flex-direction:column; gap:6px; max-height:300px; overflow:auto; }
+    .record { padding:8px 10px; background:var(--panel2); border:1px solid transparent; border-radius:3px; cursor:pointer; }
+    .record:hover,.record.active { border-color:var(--blue); }
+    .record strong { display:block; color:#f8fafc; }
+    .record small { color:var(--muted); }
+    .badge { display:inline-block; padding:2px 6px; border-radius:3px; background:#e8f0fe; color:#174ea6; margin:2px 4px 2px 0; font-size:12px; }
+    .badge.off { background:#fce8e6; color:#b42318; }
+    pre { white-space:pre-wrap; overflow:auto; font-size:12px; background:#f5f6f7; border:1px solid var(--line); padding:10px; border-radius:3px; max-height:260px; }
+    .legend { color:var(--muted); font-size:12px; }
+    @media (max-width:900px) { .layout { grid-template-columns:1fr; } .toolbar { grid-template-columns:1fr; } .side { max-height:none; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>统一视频标注播放器</h1>
+  <p>选择一个视频和一个 JSON/JSONL 标注文件，播放器会根据时间段、时间戳或帧号实时显示标签、框和关系。</p>
+
+  <section class="toolbar">
+    <div class="field">
+      <label for="videoFile">视频文件</label>
+      <input id="videoFile" type="file" accept="video/*">
+    </div>
+    <div class="field">
+      <label for="labelFile">标注文件（JSON 或 JSONL）</label>
+      <input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain">
+    </div>
+    <p class="hint">播放器会先识别 JSON/JSONL/CSV/TSV 的字段，再转换为统一结构；无法确定的字段会保留在原始记录中并在状态区提示。每条记录可包含时间、标签、框、关系和监督掩码。</p>
+  </section>
+
+  <div class="layout">
+    <section>
+      <div class="stage" id="stage">
+        <div class="empty" id="empty">请先选择视频文件和标注文件</div>
+        <video id="video" controls playsinline hidden></video>
+        <canvas id="overlay" hidden></canvas>
+      </div>
+      <div class="controls">
+        <button id="play" type="button">播放</button>
+        <input id="scrubber" type="range" min="0" max="0" value="0" step="0.001" disabled>
+        <span class="time" id="clock">00:00.000 / 00:00.000</span>
+        <select id="speed" aria-label="播放速度">
+          <option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option>
+        </select>
+      </div>
+      <div class="timeline" id="timeline"></div>
+      <div class="legend">黄色标记表示标注记录的时间戳或区间起点。实时覆盖层只显示当前时间匹配的记录。</div>
+    </section>
+
+    <aside class="side">
+      <div class="panel"><h2>状态</h2><div id="status" class="status">等待输入文件</div><div id="fileMeta" class="meta"></div></div>
+      <div class="panel"><h2>当前标注</h2><div id="current"></div></div>
+      <div class="panel"><h2>记录列表</h2><div id="recordList" class="record-list"></div></div>
+      <div class="panel"><h2>原始记录</h2><pre id="raw">暂无</pre></div>
+    </aside>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
+  const state = { records: [], allRecords: [], videoUrl: null, labelName: '', videoName: '', duration: 0, selected: -1, lastActive: [], formatSummary: '' };
+
+  function setStatus(text, kind='') { const el=$('status'); el.textContent=text; el.className='status '+kind; }
+  function num(v, fallback=null) { const n=Number(v); return Number.isFinite(n) ? n : fallback; }
+  function first(...xs) { return xs.find(x => x !== undefined && x !== null && x !== ''); }
+  function keyName(k) { return String(k).trim().toLowerCase().replace(/[\\s._-]+/g,''); }
+  function maybeJson(v) {
+    if (typeof v !== 'string') return v;
+    const s=v.trim(); if (!s || !/^[\[{]/.test(s)) return v;
+    try { return JSON.parse(s); } catch (_) { return v; }
+  }
+  function field(obj, aliases) {
+    if (!obj || typeof obj!=='object') return null;
+    const wanted=new Set(aliases.map(keyName));
+    for (const [k,v] of Object.entries(obj)) if (wanted.has(keyName(k))) return maybeJson(v);
+    return null;
+  }
+  function parseDelimited(text, delimiter) {
+    const rows=[]; let row=[], cell='', quoted=false;
+    for (let i=0;i<text.length;i++) {
+      const c=text[i], next=text[i+1];
+      if (c==='"' && quoted && next==='"') { cell+='"'; i++; continue; }
+      if (c==='"') { quoted=!quoted; continue; }
+      if (c===delimiter && !quoted) { row.push(cell); cell=''; continue; }
+      if ((c==='\n' || c==='\r') && !quoted) {
+        if (c==='\r' && next==='\n') i++;
+        row.push(cell); cell=''; if (row.some(x=>x.trim()!=='')) rows.push(row); row=[]; continue;
+      }
+      cell+=c;
+    }
+    row.push(cell); if (row.some(x=>x.trim()!=='')) rows.push(row);
+    if (rows.length<2) return [];
+    const headers=rows[0].map((x,i)=>x.trim()||`field_${i+1}`);
+    return rows.slice(1).map(values=>Object.fromEntries(headers.map((h,i)=>[h,values[i]??''])));
+  }
+  function parseJsonl(text) {
+    const rows=[];
+    for (const [i,line] of text.split(/\r?\n/).entries()) {
+      const s=line.trim(); if (!s) continue;
+      try { rows.push(JSON.parse(s)); } catch (e) { throw new Error(`第 ${i+1} 行不是有效 JSON`); }
+    }
+    return rows;
+  }
+  function unwrap(payload) {
+    if (Array.isArray(payload)) return payload;
+    if (payload && Array.isArray(payload.records)) return payload.records;
+    if (payload && Array.isArray(payload.annotations)) return payload.annotations;
+    if (payload && Array.isArray(payload.items)) return payload.items;
+    if (payload && Array.isArray(payload.data)) return payload.data;
+    if (payload && Array.isArray(payload.samples)) return payload.samples;
+    if (payload && Array.isArray(payload.instances)) return payload.instances;
+    if (payload && Array.isArray(payload.labels)) return payload.labels;
+    if (payload && typeof payload === 'object') {
+      const arrays=Object.values(payload).filter(Array.isArray).sort((a,b)=>b.length-a.length);
+      if (arrays.length) return arrays[0];
+    }
+    if (payload && typeof payload === 'object') return [payload];
+    return [];
+  }
+  function canonicalize(raw, index) {
+    const r=(raw && typeof raw==='object') ? {...raw} : {label:String(raw)};
+    const nested=(r.annotation && typeof r.annotation==='object') ? r.annotation : (r.attributes && typeof r.attributes==='object' ? r.attributes : {});
+    const get=(aliases)=>first(field(r,aliases),field(nested,aliases));
+    if (!r.id && !r.sample_id && !r.annotation_id) r.id=String(index+1);
+    if (!r.source_media && !r.video) r.source_media=get(['source_media','video','video_path','video_file','filename','file','media_path','path']);
+    if (!r.time || typeof r.time!=='object') r.time={};
+    const timeFields={
+      start_sec:['start_sec','start_time_sec','start_time','start','begin','begin_time','onset','start_timestamp'],
+      end_sec:['end_sec','end_time_sec','end_time','end','stop','finish','offset','end_timestamp'],
+      timestamp_sec:['timestamp_sec','timestamp','time_sec','time_s','time_seconds'],
+      start_frame:['start_frame','startframe','frame_start','begin_frame'],
+      end_frame:['end_frame','endframe','frame_end','finish_frame'],
+      frame_index:['frame_index','frame_id','frame','image_id'],
+      source_fps:['source_fps','fps','frame_rate','framerate']
+    };
+    for (const [target,aliases] of Object.entries(timeFields)) if (r.time[target]===undefined) { const v=get(aliases); if (v!==null) r.time[target]=v; }
+    if (!r.labels || typeof r.labels!=='object' || Array.isArray(r.labels)) {
+      const labels={};
+      const maps={action:['action','action_cls','activity','activity_label','step','step_label','class_name','class','category','label','text'],verb:['verb','verb_cls'],noun:['noun','noun_cls'],narration:['narration','description','caption'],dialogue:['dialogue','transcript']};
+      for (const [target,aliases] of Object.entries(maps)) { const v=get(aliases); if (v!==null) labels[target]=v; }
+      r.labels=Object.keys(labels).length ? labels : (typeof r.labels==='string' ? {action:r.labels} : {});
+    }
+    if (!r.boxes) r.boxes=get(['boxes','bboxes','bbox','box','bounding_box','bounding_boxes','objects','detections']);
+    if (!r.boxes) {
+      const x=get(['x','left']), y=get(['y','top']), w=get(['width','w']), h=get(['height','h']);
+      if (x!==null && y!==null && w!==null && h!==null) r.boxes=[{x,y,width:w,height:h}];
+    }
+    if (typeof r.boxes==='string') r.boxes=maybeJson(r.boxes);
+    if (!r.relations) r.relations=get(['relations','relationships','interactions','hand_object_relations','hand_obj_relations']);
+    if (typeof r.relations==='string') r.relations=maybeJson(r.relations);
+    return r;
+  }
+  function inferFormat(rows, name) {
+    const sample=rows.slice(0,30), keys=new Set(sample.flatMap(r=>Object.keys(r||{}).map(keyName)));
+    const has=aliases=>aliases.some(a=>keys.has(keyName(a)));
+    const parts=[];
+    if (has(['start_sec','start_time','start','begin','onset']) || has(['start_frame','frame_start'])) parts.push('时间起点');
+    if (has(['end_sec','end_time','end','stop','finish']) || has(['end_frame','frame_end'])) parts.push('时间终点');
+    if (has(['timestamp_sec','timestamp','frame_index','frame_id','frame'])) parts.push('时间戳/帧号');
+    if (has(['action','activity','step','class','category','label','text','narration','dialogue'])) parts.push('类别或文本');
+    if (has(['boxes','bboxes','bbox','box','objects','detections'])) parts.push('空间框');
+    if (has(['relations','relationships','interactions'])) parts.push('关系');
+    const ext=String(name).toLowerCase().split('.').pop();
+    const type=ext==='csv'?'CSV':ext==='tsv'?'TSV':ext==='jsonl'?'JSONL':'JSON';
+    return `${type} · ${parts.length ? parts.join('、') : '未识别字段'} · ${parts.length>=2 ? '自动转换' : '部分转换'}`;
+  }
+  function normalizeBox(b, i) {
+    if (Array.isArray(b)) return { id:String(i+1), label:'box', xywh:b.slice(0,4).map(Number) };
+    if (!b || typeof b !== 'object') return null;
+    let xywh = b.xywh || b.bbox || b.box;
+    if (Array.isArray(xywh)) xywh=xywh.slice(0,4).map(Number);
+    else {
+      const x=num(first(b.x,b.left),0), y=num(first(b.y,b.top),0);
+      const w=num(first(b.width,b.w),0), h=num(first(b.height,b.h),0);
+      xywh=[x,y,w,h];
+    }
+    if (xywh.some(v => !Number.isFinite(v))) return null;
+    return { id:String(first(b.id,b.track_id,b.trackId,i+1)), label:String(first(b.label,b.category,b.name,'box')), xywh };
+  }
+  function normalizeTime(r, mediaFps) {
+    const t=(r && typeof r.time==='object') ? r.time : (r && typeof r.timestamp==='object' ? r.timestamp : {});
+    const fps=num(first(t.source_fps,t.fps,r.fps,mediaFps),null);
+    let start=num(first(t.start_sec,t.start,t.start_time,r.start_sec,r.start),null);
+    let end=num(first(t.end_sec,t.end,t.end_time,r.end_sec,r.end),null);
+    let stamp=num(first(t.timestamp_sec,t.timestamp,r.timestamp_sec,r.timestamp,timeValue(r)),null);
+    const startFrame=num(first(t.start_frame,t.startFrame,r.start_frame,r.startFrame),null);
+    const endFrame=num(first(t.end_frame,t.endFrame,r.end_frame,r.endFrame),null);
+    const frame=num(first(t.frame_index,t.frame,t.frame_id,r.frame_index,r.frame),null);
+    if (start===null && startFrame!==null && fps) start=startFrame/fps;
+    if (end===null && endFrame!==null && fps) end=(endFrame + (String(t.end_convention||'').toLowerCase()==='inclusive' ? 1 : 0))/fps;
+    if (stamp===null && frame!==null && fps) stamp=frame/fps;
+    const type=String(first(t.interval_type,r.interval_type,'')).toLowerCase();
+    if (start!==null && end===null) end=start+(fps ? 1/fps : 0.04);
+    if (start!==null && end!==null && end<start) [start,end]=[end,start];
+    let mode='video';
+    if (start!==null && end!==null) mode='interval';
+    else if (stamp!==null) mode='timestamp';
+    else if (type==='frame' || type==='sparse_frame') mode='timestamp';
+    return { start, end, stamp, mode, fps };
+  }
+  function timeValue(r) {
+    if (!r || typeof r!=='object') return null;
+    return first(r.time_sec,r.timeSeconds,r.time_s);
+  }
+  function textLabel(r) {
+    const l=r.labels || r.label || {};
+    if (typeof l==='string') return l;
+    return String(first(l.action,l.step,l.narration,l.dialogue,l.text,l.class_name,l.class,r.action,r.label,'未命名标注'));
+  }
+  function normalizeRecord(raw, index) {
+    const r=(raw && typeof raw==='object') ? raw : { label:String(raw) };
+    let boxList=r.boxes;
+    if (Array.isArray(boxList) && boxList.length===4 && boxList.every(v=>Number.isFinite(Number(v)))) boxList=[boxList];
+    if (boxList && !Array.isArray(boxList) && typeof boxList==='object') boxList=[boxList];
+    const boxes=Array.isArray(boxList) ? boxList.map(normalizeBox).filter(Boolean) : [];
+    const labels=r.labels || r.label || {};
+    const relations=Array.isArray(r.relations) ? r.relations : (Array.isArray(r.relationships) ? r.relationships : []);
+    const time=normalizeTime(r, null);
+    return { raw:r, index, id:String(first(r.sample_id,r.id,r.annotation_id,index+1)), sourceMedia:String(first(r.source_media,r.video,r.media&&r.media.path,'')), text:textLabel(r), labels, boxes, relations, time, supervision:r.supervision||{} };
+  }
+  function recordPosition(rec) {
+    if (rec.time.mode==='interval') return rec.time.start;
+    if (rec.time.mode==='timestamp') return rec.time.stamp;
+    return null;
+  }
+  function activeAt(rec, t) {
+    if (rec.time.mode==='interval') return t >= rec.time.start && t < rec.time.end;
+    if (rec.time.mode==='timestamp') {
+      const tolerance=Math.max(0.04, (rec.time.fps||video.frameRate||25) ? 0.5/(rec.time.fps||video.frameRate||25) : 0.04);
+      return Math.abs(t-rec.time.stamp)<=tolerance;
+    }
+    return true;
+  }
+  function fmt(t) { t=Math.max(0,Number(t)||0); const m=Math.floor(t/60), s=(t%60).toFixed(3).padStart(6,'0'); return `${String(m).padStart(2,'0')}:${s}`; }
+  function color(s) { let h=0; for (const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0; return `hsl(${h%360} 85% 62%)`; }
+  function resizeCanvas() { if (!video.videoWidth) return; canvas.width=video.videoWidth; canvas.height=video.videoHeight; draw(); }
+  function draw() {
+    if (!video.videoWidth) return;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const active=state.records.filter(r=>activeAt(r,video.currentTime)); state.lastActive=active;
+    for (const r of active) {
+      for (const [i,b] of r.boxes.entries()) {
+        const [x,y,w,h]=b.xywh; const c=color(b.label||i); ctx.strokeStyle=c; ctx.lineWidth=Math.max(2,canvas.width/600); ctx.strokeRect(x,y,w,h);
+        ctx.font=`${Math.max(14,canvas.width/70)}px system-ui`; const tag=`${i+1}. ${b.label}`; const tw=ctx.measureText(tag).width+10;
+        ctx.fillStyle='rgba(2,6,23,.82)'; ctx.fillRect(Math.max(0,x),Math.max(0,y-25),tw,24); ctx.fillStyle='#fff'; ctx.fillText(tag,Math.max(5,x+5),Math.max(17,y-7));
+      }
+      const centers={}; for (const b of r.boxes) { const [x,y,w,h]=b.xywh; centers[b.id]=[x+w/2,y+h/2]; }
+      for (const link of r.relations) {
+        const a=centers[first(link.hand,link.from,link.subject)], b=centers[first(link.obj,link.to,link.object)];
+        if (!a||!b) continue; ctx.strokeStyle='#fde047'; ctx.lineWidth=Math.max(2,canvas.width/700); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+        const text=String(first(link.label,link.relation,link.type,'relation')); ctx.fillStyle='#fef08a'; ctx.fillText(text,(a[0]+b[0])/2,(a[1]+b[1])/2);
+      }
+    }
+    if (active.length) {
+      const lines=active.map(r=>r.text).filter(Boolean).slice(0,4); ctx.font=`${Math.max(16,canvas.width/65)}px system-ui`; const band=35+lines.length*28;
+      ctx.fillStyle='rgba(2,6,23,.78)'; ctx.fillRect(0,canvas.height-band,canvas.width,band); ctx.fillStyle='#fff';
+      lines.forEach((line,i)=>ctx.fillText(line,14,canvas.height-band+25+i*27));
+    }
+    renderCurrent(active);
+  }
+  function renderCurrent(active) {
+    const el=$('current');
+    if (!state.records.length) { el.innerHTML='<p>暂无标注</p>'; return; }
+    const rows=active.length ? active : (state.selected>=0 ? [state.records[state.selected]] : []);
+    if (!rows.length) { el.innerHTML='<p>当前时间没有匹配的标注</p>'; $('raw').textContent='暂无'; return; }
+    el.innerHTML=rows.map(r=>{
+      const t=r.time.mode==='interval' ? `[${r.time.start.toFixed(3)}, ${r.time.end.toFixed(3)}) s` : r.time.mode==='timestamp' ? `timestamp=${r.time.stamp.toFixed(3)} s` : 'video-level';
+      const masks=Object.entries(r.supervision).filter(([,v])=>v).map(([k])=>`<span class="badge">${k}</span>`).join('');
+      return `<strong>${escapeHtml(r.text)}</strong><div class="meta">${escapeHtml(r.id)} · ${t}</div><div>${masks||'<span class="badge off">无监督掩码</span>'}</div><div class="meta">boxes=${r.boxes.length}, relations=${r.relations.length}</div>`;
+    }).join('<hr>');
+    $('raw').textContent=JSON.stringify(rows[0].raw,null,2);
+  }
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function renderList() {
+    $('recordList').innerHTML=state.records.map((r,i)=>{
+      const t=r.time.mode==='interval' ? `${r.time.start.toFixed(2)}–${r.time.end.toFixed(2)}s` : r.time.mode==='timestamp' ? `${r.time.stamp.toFixed(2)}s` : 'video-level';
+      return `<div class="record" data-index="${i}"><strong>${escapeHtml(r.text)}</strong><small>${escapeHtml(r.id)} · ${t}</small></div>`;
+    }).join('');
+    $('recordList').querySelectorAll('.record').forEach(el=>el.addEventListener('click',()=>{ const i=Number(el.dataset.index); state.selected=i; if (recordPosition(state.records[i])!==null) video.currentTime=recordPosition(state.records[i]); draw(); highlightList(); }));
+  }
+  function highlightList() { $('recordList').querySelectorAll('.record').forEach((el,i)=>el.classList.toggle('active',i===state.selected)); }
+  function renderTimeline() {
+    const el=$('timeline'); el.innerHTML=''; if (!state.duration) return;
+    for (const r of state.records) { const p=recordPosition(r); if (p===null) continue; const marker=document.createElement('span'); marker.className='marker'; marker.style.left=`${Math.max(0,Math.min(100,p/state.duration*100))}%`; marker.title=`${r.text} @ ${p.toFixed(3)}s`; marker.onclick=()=>video.currentTime=p; el.appendChild(marker); }
+  }
+  function parseRecords(text, name) {
+    const ext=String(name).toLowerCase().split('.').pop();
+    let payload;
+    if (ext==='csv' || ext==='tsv') payload=parseDelimited(text,ext==='tsv'?'\t':',');
+    else {
+      try { payload=JSON.parse(text); } catch (_) { payload=parseJsonl(text); }
+    }
+    const raw=unwrap(payload); if (!raw.length) throw new Error('标注文件中没有找到可识别的记录');
+    state.formatSummary=inferFormat(raw,name);
+    state.allRecords=raw.map((row,i)=>normalizeRecord(canonicalize(row,i),i)).sort((a,b)=>(recordPosition(a)??-1)-(recordPosition(b)??-1)); state.labelName=name; state.selected=-1;
+    applyVideoFilter(); $('fileMeta').textContent=`标注文件：${name}`; draw();
+  }
+  function basename(path) { return String(path||'').split(/[\\/]/).pop().toLowerCase(); }
+  function applyVideoFilter() {
+    const wanted=basename(state.videoName);
+    const matched=wanted ? state.allRecords.filter(r=>basename(r.sourceMedia)===wanted) : [];
+    state.records=matched.length ? matched : state.allRecords.slice(); state.selected=-1;
+    renderList(); renderTimeline();
+    if (!state.allRecords.length) setStatus('标注文件中没有记录','error');
+    else if (wanted && matched.length) setStatus(`识别：${state.formatSummary}；已匹配当前视频：${matched.length}/${state.allRecords.length} 条`,'');
+    else if (wanted) setStatus(`识别：${state.formatSummary}；未按文件名匹配到视频，暂显示全部 ${state.records.length} 条`,'warn');
+    else setStatus(`识别：${state.formatSummary}；已加载 ${state.records.length} 条`,'');
+    draw();
+  }
+  $('videoFile').addEventListener('change',e=>{ const file=e.target.files[0]; if (!file) return; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`视频文件：${file.name}`; applyVideoFilter(); setStatus('正在读取视频元数据…'); });
+  $('labelFile').addEventListener('change',async e=>{ const file=e.target.files[0]; if (!file) return; try { parseRecords(await file.text(),file.name); } catch (err) { setStatus(err.message,'error'); } });
+  video.addEventListener('loadedmetadata',()=>{ state.duration=video.duration||0; $('scrubber').max=state.duration; $('scrubber').disabled=false; $('clock').textContent=`00:00.000 / ${fmt(state.duration)}`; resizeCanvas(); applyVideoFilter(); });
+  video.addEventListener('loadeddata',resizeCanvas); video.addEventListener('resize',resizeCanvas);
+  video.addEventListener('timeupdate',()=>{ $('scrubber').value=video.currentTime; $('clock').textContent=`${fmt(video.currentTime)} / ${fmt(video.duration)}`; draw(); });
+  video.addEventListener('play',()=>{ $('play').textContent='暂停'; }); video.addEventListener('pause',()=>{ $('play').textContent='播放'; });
+  $('play').onclick=()=>video.paused ? video.play() : video.pause(); $('speed').onchange=e=>video.playbackRate=Number(e.target.value); $('scrubber').oninput=e=>{ video.currentTime=Number(e.target.value); draw(); };
+  window.addEventListener('resize',resizeCanvas);
+  function loop(){ if (!video.paused) draw(); requestAnimationFrame(loop); } loop();
+})();
+</script>
+</body>
+</html>

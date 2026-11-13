@@ -1,0 +1,12 @@
+[
+  {
+    "id": "sample-001",
+    "source_media": "demo.mp4",
+    "time": {"start_sec": 2.0, "end_sec": 5.5},
+    "labels": {"action": "pick up cup"},
+    "boxes": [
+      {"id": "hand-1", "label": "hand", "xywh": [120, 80, 180, 220]}
+    ],
+    "relations": []
+  }
+]
