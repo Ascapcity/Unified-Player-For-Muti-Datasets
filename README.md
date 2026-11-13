@@ -40,6 +40,3 @@ The conversion is heuristic. For a fully custom nested format, the player keeps 
 - `USAGE.md`: supported formats and the input schema.
 - `example_annotations.json`: minimal sample annotation file.
 
-## News
-
-- **November 13, 2026** — Added automatic format detection for JSON, JSONL, CSV, and TSV annotations, English drag-and-drop upload controls, and synchronized playback of temporal labels, bounding boxes, and relations. The player remains fully client-side and can be used with custom annotation files through heuristic field normalization.
