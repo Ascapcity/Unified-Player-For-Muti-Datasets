@@ -1,134 +1,442 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unified Video Annotation Player</title>
+  <script>
+    try {
+      if (localStorage.getItem('unified-player-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
   <style>
-    :root { color-scheme: light; --bg:#f5f6f7; --panel:#ffffff; --panel2:#fafafa; --line:#d5d9de; --text:#202124; --muted:#68717c; --blue:#2563eb; --green:#176b3a; --yellow:#9a6700; --red:#b42318; }
-    * { box-sizing: border-box; }
-    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
-    main { max-width:1500px; margin:0 auto; padding:22px; }
-    h1 { margin:0 0 6px; font-size:23px; font-weight:600; }
-    h2 { margin:0 0 10px; font-size:16px; }
-    p { margin:6px 0; color:var(--muted); }
-    .toolbar,.panel { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:14px; }
-    .toolbar { display:grid; grid-template-columns:repeat(2,minmax(250px,1fr)); gap:12px; margin:18px 0; }
-    .field { display:flex; flex-direction:column; gap:6px; }
-    label { color:var(--text); font-weight:600; }
-    input[type=file],input[type=search],button,select { color:var(--text); background:#fff; border:1px solid #b9c0c8; border-radius:3px; padding:7px 8px; }
-    button { cursor:pointer; }
-    button:hover { border-color:var(--blue); }
-    .file-picker { display:flex; align-items:center; gap:8px; min-height:48px; border:1px dashed #b9c0c8; background:#fff; padding:5px; transition:border-color .15s,background .15s; }
-    .file-picker.dragover { border-color:var(--blue); background:#f2f6ff; }
-    .file-picker button { border:0; background:#f3f4f6; padding:6px 10px; }
-    .file-picker button:hover { background:#e8eefc; }
-    .file-name { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .hint { grid-column:1/-1; font-size:13px; }
-    .layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start; }
-    .stage { position:relative; background:#e9ecef; border:1px solid var(--line); border-radius:4px; overflow:hidden; min-height:300px; }
-    video { display:block; width:100%; max-height:75vh; background:#e9ecef; }
-    canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-    .empty { min-height:300px; display:grid; place-items:center; color:var(--muted); padding:30px; text-align:center; background:#fff; }
-    .controls { display:grid; grid-template-columns:auto 1fr auto auto; gap:10px; align-items:center; margin-top:12px; }
-    input[type=range] { width:100%; accent-color:var(--blue); }
-    .time { font-variant-numeric:tabular-nums; color:var(--text); white-space:nowrap; }
-    .timeline { position:relative; height:22px; margin:5px 0 2px; }
-    .marker { position:absolute; top:5px; width:3px; height:12px; background:var(--yellow); border-radius:2px; transform:translateX(-1px); }
-    .marker:hover { background:var(--blue); }
-    .side { display:flex; flex-direction:column; gap:12px; max-height:calc(75vh + 90px); overflow:auto; }
-    .status { padding:9px 10px; border-radius:3px; background:#f3f8f4; color:var(--green); border:1px solid #c8e2d0; }
-    .status.warn { color:var(--yellow); }
-    .status.error { color:var(--red); }
-    .meta { color:var(--muted); word-break:break-word; }
-    .record-controls { display:grid; gap:8px; margin-bottom:10px; }
-    .record-controls [hidden] { display:none; }
-    .record-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); gap:6px; }
-    .record-filters input,.record-filters select { width:100%; min-width:0; }
-    .record-list { display:flex; flex-direction:column; gap:6px; max-height:300px; overflow:auto; }
-    .record { padding:8px 10px; background:var(--panel2); border:1px solid transparent; border-radius:3px; cursor:pointer; }
-    .record:hover,.record.active { border-color:var(--blue); }
-    .record strong { display:block; color:var(--text); }
-    .record small { color:var(--muted); }
-    .badge { display:inline-block; padding:2px 6px; border-radius:3px; background:#e8f0fe; color:#174ea6; margin:2px 4px 2px 0; font-size:12px; }
-    .badge.off { background:#fce8e6; color:#b42318; }
-    .badge.observed { background:#e6f4ea; color:var(--green); }
-    .badge.uncertain { background:#fff4d6; color:var(--yellow); }
-    .annotation-detail { overflow-wrap:anywhere; white-space:pre-wrap; }
-    .evidence { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
-    .evidence button { padding:2px 6px; color:#174ea6; font-variant-numeric:tabular-nums; }
-    pre { white-space:pre-wrap; overflow:auto; font-size:12px; background:#f5f6f7; border:1px solid var(--line); padding:10px; border-radius:3px; max-height:260px; }
-    .legend { color:var(--muted); font-size:12px; }
-    @media (max-width:900px) { .layout { grid-template-columns:1fr; } .toolbar { grid-template-columns:1fr; } .side { max-height:none; } }
+    :root {
+      color-scheme: light;
+      --page: #f1f4f9; --surface: #fff; --inset: #f6f8fc; --hover: #eef2f8;
+      --line: #dce4ef; --ink: #172238; --muted: #4e5e76; --quiet: #607089;
+      --accent: #314fda; --accent-hover: #2643c3; --primary: #3b55db;
+      --accent-soft: #e9eeff; --accent-line: #becbff; --focus: #5574ff;
+      --observed: #087757; --observed-soft: #dbf4e9; --observed-bar: #168e6e;
+      --uncertain: #855000; --uncertain-soft: #fff1d3; --uncertain-bar: #b86e10;
+      --unknown: #47586c; --unknown-soft: #e7edf4; --unknown-bar: #63768d;
+      --error: #a52d50; --error-soft: #fbe8ef;
+      --shadow: 0 1px 2px #223b5c0a, 0 5px 16px #223b5c08;
+      --float: 0 6px 28px #0b102236;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      --ruler: 32px; --lane: 23px;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #0b0f19; --surface: #111827; --inset: #161f30; --hover: #202c40;
+      --line: #29374c; --ink: #eff4ff; --muted: #becbe0; --quiet: #a0b0c8;
+      --accent: #a7b8ff; --accent-hover: #3049c1; --primary: #3b55db;
+      --accent-soft: #202d54; --accent-line: #3c508f; --focus: #9bb0ff;
+      --observed: #78dfbc; --observed-soft: #14372e; --observed-bar: #147c60;
+      --uncertain: #ffd285; --uncertain-soft: #40301d; --uncertain-bar: #a16008;
+      --unknown: #bdcadd; --unknown-soft: #293547; --unknown-bar: #586d88;
+      --error: #ffa8be; --error-soft: #442337;
+      --shadow: 0 1px 2px #0003, 0 6px 18px #0002;
+      --float: 0 6px 28px #0007;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 var(--sans); }
+    h1, h2, h3, p { margin: 0; }
+    h2 { font-size: 15px; letter-spacing: -.015em; }
+    :is(button, input, select) { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :is(button, select):disabled { cursor: default; opacity: .48; }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .mono, kbd, pre { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .icon { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; width: 18px; height: 18px; flex: 0 0 auto; vertical-align: middle; }
+    .app-header { background: var(--surface); border-bottom: 1px solid var(--line); }
+    .header-inner, main { width: min(100%, 1680px); margin-inline: auto; padding-inline: clamp(12px, 2.35vw, 40px); }
+    .header-inner { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; padding-block: 12px; }
+    .brand, .header-actions, .card-heading, .deck, .scrub-row, .intake-item, .title-line {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand-mark { width: 40px; height: 40px; padding: 9px; border-radius: 11px; background: linear-gradient(145deg, #526df2, #3449ca); color: #fff; box-shadow: 0 3px 7px #3a54db40; }
+    .brand h1 { font-size: clamp(16px, 2vw, 21px); line-height: 1.2; letter-spacing: -.033em; font-weight: 740; }
+    .brand p { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .header-actions { min-width: 0; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    .control, select.control {
+      min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+      font-size: 12px; font-weight: 650; white-space: nowrap; text-decoration: none;
+    }
+    .control .icon { width: 16px; height: 16px; }
+    .control:hover:enabled, summary.status:hover { background: var(--hover); }
+    .control[aria-pressed="true"], .control[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+    .control[aria-pressed="true"]:hover:enabled, .control[aria-selected="true"]:hover:enabled { background: var(--accent-soft); border-color: var(--focus); }
+    .control.primary { background: var(--primary); border-color: transparent; color: white; }
+    .control.primary:hover:enabled { background: var(--accent-hover); }
+    .icon-only { min-width: 34px; padding-inline: 7px; }
+    .status-box { position: relative; min-width: 0; }
+    summary { cursor: pointer; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    .status {
+      display: flex; align-items: center; gap: 7px; min-height: 32px; max-width: 100%; padding: 4px 10px;
+      border: 1px solid var(--line); border-radius: 999px; background: var(--inset); font-size: 12px; font-weight: 650;
+    }
+    .dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+    .status .dot { color: var(--unknown-bar); }
+    .status[data-kind="ready"] .dot { color: var(--observed-bar); }
+    .status[data-kind="warn"] .dot { color: var(--uncertain-bar); }
+    .status[data-kind="error"] { color: var(--error); background: var(--error-soft); }
+    .status[data-kind="error"] .dot { color: var(--error); }
+    .status-meta { position: absolute; right: 0; top: calc(100% + 8px); z-index: 6; width: min(320px, calc(100vw - 28px)); white-space: pre-line; }
+    .status-meta, dialog { padding: 16px; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--float); color: var(--ink); background: var(--surface); }
+    dialog { width: min(440px, calc(100% - 24px)); }
+    dialog::backdrop { background: #080e1d9e; }
+    .shortcuts-list { margin: 12px 0 0; }
+    .shortcuts-list div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+    .shortcuts-list dd { margin: 0; text-align: right; }
+    kbd { display: inline-block; padding: 1px 5px; background: var(--inset); border: 1px solid var(--line); border-radius: 4px; font-size: 11px; white-space: nowrap; }
+    main { padding-block: 16px 32px; }
+    .intake { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .intake-item { min-width: 0; min-height: 56px; padding: 7px 9px 7px 10px; cursor: pointer; }
+    .intake-item:hover { border-color: var(--accent-line); }
+    .intake-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+    .intake-copy { min-width: 0; flex: 1; }
+    .intake-title, .intake-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .intake-title { font-size: 13px; font-weight: 700; }
+    .intake-meta { color: var(--muted); font-size: 11px; margin-top: 1px; }
+    .browse { min-height: 29px; border-radius: 999px; }
+    .dragging .intake-item, .dragging .stage { outline: 1px dashed var(--focus); outline-offset: -3px; }
+    .dragging .intake-item.drop-target { background: var(--accent-soft); outline: 2px solid var(--focus); }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 420px; align-items: start; gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; }
+    .stage {
+      display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 580px;
+      background: #090d16; overflow: hidden; border-radius: 11px 11px 0 0; isolation: isolate;
+    }
+    .stage.has-video { cursor: pointer; }
+    .stage:fullscreen { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+    .stage video { width: 100%; height: 100%; min-height: 0; position: absolute; inset: 0; object-fit: contain; }
+    .stage canvas { position: absolute; pointer-events: none; }
+    .stage:has(.empty:not([hidden])) {
+      background: radial-gradient(ellipse at 50% 45%, #25385c65, transparent 68%),
+        repeating-linear-gradient(90deg, #a4bbff0a 0 1px, transparent 1px 32px),
+        repeating-linear-gradient(0deg, #a4bbff0a 0 1px, transparent 1px 32px), #090d16;
+      min-height: 285px;
+    }
+    .empty {
+      width: min(410px, calc(100% - 24px)); padding: clamp(13px, 2.4vw, 26px); text-align: center;
+      background: #111b2de8; border: 1px solid #33445d; box-shadow: 0 18px 44px #04081166;
+      color: #f2f6ff; border-radius: 14px;
+    }
+    .empty .empty-icon { display: block; margin: 0 auto 10px; width: 40px; height: 40px; padding: 9px; border-radius: 11px; background: #273c75; color: #cbd8ff; }
+    .empty h2 { font-size: clamp(17px, 2vw, 22px); margin-bottom: 5px; letter-spacing: -.03em; }
+    .empty p { color: #bcc9df; font-size: 13px; }
+    .capabilities { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-top: 13px; }
+    .capabilities span { color: #dce6fa; background: #1e2b43; border: 1px solid #334661; font-size: 10px; border-radius: 999px; padding: 3px 7px; }
+    .empty .drop-hint { margin-top: 12px; font-size: 11px; color: #b6c8f0; }
+    .transport { padding: 10px 12px 12px; }
+    .scrub-row { justify-content: space-between; margin-bottom: 9px; }
+    .scrub-row output { min-width: max-content; color: var(--muted); font-size: 11px; }
+    #scrubber { flex: 1; min-width: 0; margin: 0; appearance: none; background: transparent; height: 24px; cursor: ew-resize; --progress: 0%; }
+    #scrubber:disabled { opacity: .56; cursor: default; }
+    #scrubber::-webkit-slider-runnable-track { height: 5px; border-radius: 99px; background: linear-gradient(to right, var(--accent) var(--progress), var(--line) var(--progress)); }
+    #scrubber::-moz-range-track { height: 5px; border-radius: 99px; background: linear-gradient(to right, var(--accent) var(--progress), var(--line) var(--progress)); }
+    #scrubber::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; margin-top: -4px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); }
+    #scrubber::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); }
+    .deck { flex-wrap: wrap; gap: 7px; }
+    .deck .primary { min-width: 81px; }
+    .step-group { display: flex; gap: 3px; }
+    .step-group .control { padding-inline: 7px; min-width: 30px; }
+    .deck-tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 5px; }
+    select.control {
+      appearance: none; padding-right: 25px; background: var(--surface);
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-size: 4px 4px; background-repeat: no-repeat;
+      background-position: right 11px center, right 7px center;
+    }
+    .card-heading { justify-content: space-between; padding: 12px; min-height: 47px; }
+    .title-line { flex-wrap: wrap; gap: 6px; }
+    .pill, .badge {
+      display: inline-flex; align-items: center; gap: 5px; width: fit-content; max-width: 100%;
+      border-radius: 999px; padding: 2px 7px; background: var(--inset); color: var(--muted); font-size: 11px;
+      font-weight: 630; line-height: 1.45; overflow-wrap: anywhere;
+    }
+    .badge { border-radius: 5px; }
+    .badge.object { color: var(--accent); background: var(--accent-soft); }
+    [data-tone="observed"] { --tone: var(--observed); --tone-bg: var(--observed-soft); --bar: var(--observed-bar); }
+    [data-tone="uncertain"] { --tone: var(--uncertain); --tone-bg: var(--uncertain-soft); --bar: var(--uncertain-bar); }
+    [data-tone="unknown"] { --tone: var(--unknown); --tone-bg: var(--unknown-soft); --bar: var(--unknown-bar); }
+    [data-tone="segment"] { --tone: var(--accent); --tone-bg: var(--accent-soft); --bar: var(--primary); }
+    .badge[data-tone], .pill[data-tone] { color: var(--tone); background: var(--tone-bg); }
+    .timeline-panel { border-top: 1px solid var(--line); }
+    .timeline-panel .card-heading { padding-bottom: 7px; }
+    .timeline-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 0 12px 10px; color: var(--muted); font-size: 11px; }
+    .timeline-legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .timeline-legend .dot { color: var(--bar, var(--error)); }
+    .legend-failure .dot { background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 4px); }
+    .zoom-group, .view-tabs { display: flex; gap: 3px; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+    .zoom-group .control, .view-tabs .control { border-color: transparent; background: transparent; min-height: 26px; border-radius: 6px; }
+    .zoom-group .control { padding: 2px 7px; font-size: 11px; }
+    .timeline-scroll {
+      margin: 0 12px 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--inset);
+      scrollbar-width: thin; scrollbar-color: var(--line) var(--inset);
+    }
+    .timeline { width: 100%; position: relative; min-height: calc(var(--ruler) + 28px); cursor: crosshair; touch-action: pan-x pan-y; }
+    .timeline-scale { position: absolute; inset: 0 5px; }
+    .timeline-scale:focus-within { z-index: 1; }
+    .timeline-ruler, .timeline-lane, .timeline-empty { position: absolute; left: 0; right: 0; }
+    .timeline-ruler { height: var(--ruler); border-bottom: 1px solid var(--line); touch-action: pan-y; }
+    .timeline-lane { height: var(--lane); border-bottom: 1px solid var(--line); }
+    .timeline-tick { position: absolute; top: 0; bottom: 0; pointer-events: none; border-left: 1px solid var(--line); color: var(--quiet); }
+    .timeline-tick span { position: absolute; top: 7px; left: 4px; font-size: 10px; white-space: nowrap; }
+    .timeline-tick.end span { left: auto; right: 4px; }
+    .timeline-empty { top: var(--ruler); text-align: center; line-height: 27px; color: var(--muted); font-size: 11px; pointer-events: none; }
+    .failed-window { position: absolute; top: var(--ruler); bottom: 0; background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--error) 17%, transparent) 4px 6px); pointer-events: none; }
+    .timeline-bar {
+      position: absolute; height: 15px; min-width: 4px; background: var(--bar); border: 1px solid #0002;
+      color: white; text-align: left; border-radius: 3px; padding: 0; overflow: hidden; white-space: nowrap;
+      font: 550 10px/13px var(--sans);
+    }
+    .timeline-bar span { display: block; overflow: hidden; text-overflow: ellipsis; padding-inline: 4px; }
+    .timeline-bar:is(:hover, :focus-visible, .is-selected) { z-index: 2; outline: 2px solid var(--focus); outline-offset: 1px; }
+    .timeline-bar:active { filter: brightness(.85); }
+    .playhead { position: absolute; top: 0; bottom: 0; z-index: 3; width: 2px; transform: translateX(-1px); background: var(--focus); pointer-events: none; }
+    .playhead::before { position: absolute; top: 0; left: -3px; width: 8px; height: 7px; border-radius: 0 0 3px 3px; background: inherit; content: ""; }
+    .timeline-tip {
+      position: fixed; z-index: 9; max-width: min(400px, calc(100% - 16px)); pointer-events: none; padding: 6px 9px;
+      border-radius: 7px; border: 1px solid #35435d; background: #121c2e; color: #f3f7ff;
+      box-shadow: var(--float); font-size: 11px; overflow-wrap: anywhere;
+    }
+    .inspector { display: grid; min-width: 0; gap: 12px; }
+    .card-body { padding: 0 12px 12px; }
+    #current { max-height: 320px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) var(--inset); }
+    .placeholder { padding: 12px; background: var(--inset); border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; }
+    .annotation { padding: 10px; border: 1px solid var(--line); border-inline-start: 3px solid var(--bar); border-radius: 8px; background: var(--inset); overflow-wrap: anywhere; }
+    .annotation + .annotation { margin-top: 7px; }
+    .annotation h3 { font-size: 14px; }
+    .annotation-meta, .tag-list, .evidence-list { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .annotation-meta, .tag-list, .annotation-detail { margin-top: 6px; }
+    .annotation-meta, .annotation-detail { font-size: 12px; color: var(--muted); }
+    .evidence { margin-top: 9px; }
+    .evidence h4 { margin: 0 0 5px; color: var(--muted); font-size: 11px; }
+    .evidence-list .control[aria-current="true"] { background: var(--accent-soft); border-color: var(--focus); color: var(--accent); }
+    .evidence-list .control { min-height: 26px; padding: 2px 6px; font-size: 11px; }
+    .view-tabs { margin: 0 0 9px; }
+    .view-tabs .control { flex: 1; padding-inline: 4px; min-width: 0; white-space: normal; text-align: center; }
+    .view-tabs .mono { font-size: 10px; }
+    .record-filters { display: grid; gap: 7px; margin-bottom: 9px; }
+    .search { position: relative; display: flex; align-items: center; color: var(--muted); }
+    .search > .icon { position: absolute; left: 9px; width: 15px; height: 15px; pointer-events: none; }
+    .search input { width: 100%; min-width: 0; height: 34px; padding: 5px 32px; color: var(--ink); background: var(--inset); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+    .search input::placeholder { color: var(--quiet); }
+    .search input::-webkit-search-cancel-button { appearance: none; }
+    .search .clear { position: absolute; right: 4px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 19px; }
+    .search .clear:hover { background: var(--hover); }
+    .status-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+    .status-filters .control { border-radius: 999px; min-height: 25px; padding: 2px 7px; font-size: 11px; }
+    .status-filters .dot { color: var(--bar); width: 6px; height: 6px; }
+    .record-list { max-height: 360px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) var(--inset); }
+    .record {
+      display: grid; width: 100%; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: start; gap: 4px 7px;
+      text-align: left; padding: 8px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+    }
+    .record + .record { margin-top: 4px; }
+    .record:hover, .record.is-live { background: var(--inset); }
+    .record[aria-current="true"] { background: var(--accent-soft); border-color: var(--focus); }
+    .record:focus-visible { outline-offset: -2px; }
+    .live-dot { margin-top: 6px; background: var(--observed-bar); visibility: hidden; }
+    .is-live .live-dot { visibility: visible; }
+    .is-playing .is-live .live-dot { animation: pulse 1.6s ease-out infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--observed-bar); } 70%, 100% { box-shadow: 0 0 0 4px transparent; } }
+    .record strong { min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+    .record time { align-self: start; color: var(--muted); font-size: 10px; padding-top: 1px; white-space: nowrap; }
+    .record-meta { grid-column: 2 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+    .record-id { overflow-wrap: anywhere; color: var(--quiet); font-size: 10px; }
+    .raw-card summary { color: var(--ink); }
+    .raw-card summary h2 { display: inline; }
+    .raw-card[open] summary .icon { transform: rotate(180deg); }
+    .raw-card .copy-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; color: var(--muted); font-size: 11px; }
+    pre { margin: 0; color: var(--ink); background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    @media (max-width: 1023px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .raw-card { grid-column: 1 / -1; }
+    }
+    @media (max-width: 650px) {
+      .header-inner { flex-wrap: wrap; gap: 9px; }
+      .header-actions { justify-content: flex-start; }
+      .status-meta { left: 0; right: auto; }
+      .inspector { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 460px) {
+      .intake { grid-template-columns: 1fr; gap: 7px; }
+      .deck-tools { margin-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .is-playing .is-live .live-dot { animation: none; } }
   </style>
 </head>
 <body>
-<main>
-  <h1>Unified Video Annotation Player</h1>
-  <p>Select a video and an annotation file. The player displays labels, boxes, and relations in sync with intervals, timestamps, or frame indices.</p>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4M10 8l6 4-6 4z"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M9 13l-2 2 2 2m6-4 2 2-2 2"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.75 2.75 0 1 1 4.47 2.12c-1.26.98-1.87 1.38-1.87 2.88m0 2.5v.1"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.9 13A9 9 0 1 1 11 3.1 7 7 0 0 0 20.9 13Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 5.5v13a1 1 0 0 0 1.55.83l10-6.5a1 1 0 0 0 0-1.66l-10-6.5A1 1 0 0 0 8 5.5Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14" stroke-width="3"/></symbol>
+  <symbol id="i-overlay" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 14h4m2 0h4m-10 2.5h10"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6l-5 4H3Zm12 0a3 3 0 0 1 0 4m3-7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6l-5 4H3Zm13 0 4 4m0-4-4 4"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M16 16h2a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v2"/><rect x="4" y="8" width="12" height="12" rx="2"/></symbol>
+</svg>
 
-  <section class="toolbar">
-    <div class="field">
-      <label for="videoFile">Video file</label>
-      <div class="file-picker" id="videoDrop"><input id="videoFile" type="file" accept="video/*" hidden><button id="videoButton" type="button">Choose video</button><span class="file-name" id="videoName">or drop a video here</span></div>
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <svg class="icon brand-mark" aria-hidden="true"><use href="#i-brand"/></svg>
+      <div><h1>Unified Video Annotation Player</h1><p>Review time-aligned video annotations</p></div>
     </div>
-    <div class="field">
-      <label for="labelFile">Annotation file (JSON, JSONL, CSV, or TSV)</label>
-      <div class="file-picker" id="labelDrop"><input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain" hidden><button id="labelButton" type="button">Choose annotations</button><span class="file-name" id="labelName">or drop annotations here</span></div>
+    <div class="header-actions">
+      <details class="status-box">
+        <summary class="status" id="status"><span class="dot" aria-hidden="true"></span><span id="statusText" role="status">Awaiting files</span></summary>
+        <div class="status-meta" id="statusMeta">Choose a local video and an annotation file to begin.</div>
+      </details>
+      <button class="control" id="helpButton" type="button" aria-haspopup="dialog" title="Keyboard shortcuts (?)"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>Shortcuts</button>
+      <button class="control" id="themeButton" type="button" aria-label="Switch to Cinema Dark theme"><svg class="icon" aria-hidden="true"><use id="themeIcon" href="#i-moon"/></svg><span id="themeLabel">Light Studio</span></button>
     </div>
-    <p class="hint">The player infers fields from JSON, JSONL, CSV, or TSV and converts them to a common structure. Uncertain fields remain visible in the raw record panel. Records may contain time, labels, boxes, relations, and supervision masks.</p>
+  </div>
+</header>
+
+<main>
+  <section class="intake" aria-label="Source files">
+    <div class="card intake-item" id="videoDrop">
+      <input id="videoFile" type="file" accept="video/*,.mkv,.avi,.m4v" hidden>
+      <span class="intake-icon"><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg></span>
+      <span class="intake-copy"><span class="intake-title" id="videoName">Video Source</span><span class="intake-meta" id="videoMeta">Choose or drop a local video</span></span>
+      <button class="control browse" id="videoButton" type="button" aria-label="Browse for a video file">Browse</button>
+    </div>
+    <div class="card intake-item" id="labelDrop">
+      <input id="labelFile" type="file" accept=".json,.jsonl,.csv,.tsv,application/json,text/csv,text/plain" hidden>
+      <span class="intake-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg></span>
+      <span class="intake-copy"><span class="intake-title" id="labelName">Annotations</span><span class="intake-meta" id="labelMeta">JSON, JSONL, CSV, or TSV</span></span>
+      <button class="control browse" id="labelButton" type="button" aria-label="Browse for an annotation file">Browse</button>
+    </div>
   </section>
 
-  <div class="layout">
-    <section>
+  <div class="workspace">
+    <section class="card player" aria-label="Video player">
       <div class="stage" id="stage">
-        <div class="empty" id="empty">Choose a video file and an annotation file to begin.</div>
-        <video id="video" controls playsinline hidden></video>
-        <canvas id="overlay" hidden></canvas>
+        <div class="empty" id="empty">
+          <svg class="icon empty-icon" aria-hidden="true"><use href="#i-brand"/></svg>
+          <h2>Open a video for review</h2>
+          <p>Add a local video, then load its annotation file.</p>
+          <div class="capabilities" aria-label="Supported annotations"><span>Temporal Intervals</span><span>Bounding Boxes</span><span>Relations</span><span>Machine-Draft Views</span></div>
+          <p class="drop-hint">Drop both files here or browse above.</p>
+        </div>
+        <video id="video" playsinline preload="metadata" aria-label="Source video" hidden></video>
+        <canvas id="overlay" aria-hidden="true" hidden></canvas>
       </div>
-      <div class="controls">
-        <button id="play" type="button">Play</button>
-        <input id="scrubber" type="range" min="0" max="0" value="0" step="0.001" disabled>
-        <span class="time" id="clock">00:00.000 / 00:00.000</span>
-        <select id="speed" aria-label="Playback speed">
-          <option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option>
-        </select>
-      </div>
-      <div class="timeline" id="timeline"></div>
-      <div class="legend">Yellow markers show annotation timestamps or interval starts. The overlay displays records matching the current playback time.</div>
-    </section>
-
-    <aside class="side">
-      <div class="panel"><h2>Status</h2><div id="status" class="status">Waiting for input files</div><div id="fileMeta" class="meta"></div></div>
-      <div class="panel"><h2>Current annotation</h2><div id="current"></div></div>
-      <div class="panel">
-        <h2>Records</h2>
-        <div class="record-controls">
-          <div class="field" id="datasetField" hidden>
-            <label for="datasetView">Dataset View</label>
-            <select id="datasetView"></select>
+      <div class="transport">
+        <div class="scrub-row">
+          <input id="scrubber" type="range" min="0" max="0" value="0" step="0.001" aria-label="Seek through video" disabled>
+          <output class="mono" id="clock" for="scrubber" aria-live="off">00:00.000 / 00:00.000</output>
+        </div>
+        <div class="deck">
+          <button class="control primary" id="play" type="button" title="Play or pause (Space)" disabled><svg class="icon" aria-hidden="true"><use id="playIcon" href="#i-play"/></svg><span id="playLabel">Play</span></button>
+          <div class="step-group" id="steps" role="group" aria-label="Step playback">
+            <button class="control mono" type="button" data-step="-1" aria-label="Back one second" title="Back one second (Left Arrow)" disabled>−1s</button>
+            <button class="control mono" type="button" data-frame="-1" aria-label="Back one frame" title="Back one frame (,)" disabled>−1f</button>
+            <button class="control mono" type="button" data-frame="1" aria-label="Forward one frame" title="Forward one frame (.)" disabled>+1f</button>
+            <button class="control mono" type="button" data-step="1" aria-label="Forward one second" title="Forward one second (Right Arrow)" disabled>+1s</button>
           </div>
-          <div class="record-filters" id="recordFilters" hidden>
-            <input id="recordSearch" type="search" aria-label="Search records" placeholder="Search records">
-            <select id="recordStatus" aria-label="Filter records by status"></select>
+          <select class="control mono" id="speed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+          <div class="deck-tools">
+            <button class="control" id="overlayButton" type="button" aria-pressed="true" title="Toggle annotation overlay (O)"><svg class="icon" aria-hidden="true"><use href="#i-overlay"/></svg>Overlay</button>
+            <button class="control icon-only" id="mute" type="button" aria-label="Mute audio" aria-pressed="false" title="Mute audio (M)"><svg class="icon" aria-hidden="true"><use id="muteIcon" href="#i-volume"/></svg></button>
+            <button class="control icon-only" id="fullscreen" type="button" aria-label="Fullscreen" title="Fullscreen (F)" disabled><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg></button>
           </div>
         </div>
-        <div id="recordList" class="record-list"></div>
       </div>
-      <div class="panel"><h2>Raw record</h2><pre id="raw">None</pre></div>
+      <section class="timeline-panel" aria-labelledby="timelineTitle">
+        <div class="card-heading">
+          <div class="title-line"><h2 id="timelineTitle">Timeline</h2><span class="pill mono" id="timelineCount">0 timed</span></div>
+          <div class="zoom-group" id="zoom" role="group" aria-label="Timeline zoom">
+            <button class="control mono" type="button" data-zoom="1" aria-pressed="true">1x</button><button class="control mono" type="button" data-zoom="2" aria-pressed="false">2x</button><button class="control mono" type="button" data-zoom="4" aria-pressed="false">4x</button><button class="control mono" type="button" data-zoom="8" aria-pressed="false">8x</button>
+          </div>
+        </div>
+        <div class="timeline-legend" id="timelineLegend"></div>
+        <div class="timeline-scroll" id="timelineScroll">
+          <div class="timeline" id="timeline" aria-label="Annotation timeline">
+            <div class="timeline-scale" id="timelineScale">
+              <div id="timelineTracks"></div>
+              <div class="playhead" id="playhead" hidden></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <aside class="inspector" aria-label="Annotation inspector">
+      <section class="card" aria-labelledby="annotationTitle">
+        <div class="card-heading"><h2 id="annotationTitle">Current Annotation</h2><span class="pill mono" id="activeCount">Idle</span></div>
+        <div class="card-body" id="current"></div>
+      </section>
+      <section class="card" aria-labelledby="recordsTitle">
+        <div class="card-heading">
+          <div class="title-line"><h2 id="recordsTitle">Records</h2><span class="pill mono" id="recordCount">0 / 0</span></div>
+          <button class="control" id="follow" type="button" aria-pressed="true" title="Follow live annotations during playback">Follow</button>
+        </div>
+        <div class="card-body">
+          <div class="view-tabs" id="datasetView" role="tablist" aria-label="Dataset view" hidden></div>
+          <div class="record-filters" id="recordFilters" hidden>
+            <div class="search">
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="recordSearch" type="search" aria-label="Search records" placeholder="Search records">
+              <button class="clear" id="clearSearch" type="button" aria-label="Clear search" hidden>×</button>
+            </div>
+            <div class="status-filters" id="recordStatus" role="group" aria-label="Filter records by status"></div>
+          </div>
+          <div class="record-list" id="recordList"></div>
+        </div>
+      </section>
+
+      <details class="card raw-card">
+        <summary class="card-heading"><h2>Raw Record</h2><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <div class="card-body">
+          <div class="copy-row"><span id="copyStatus" role="status"></span><button class="control" id="copyRaw" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Copy JSON</button></div>
+          <pre id="raw">No record selected.</pre>
+        </div>
+      </details>
     </aside>
   </div>
 </main>
-
+<div id="timelineTip" class="timeline-tip" role="tooltip" hidden></div>
+<dialog id="shortcuts" aria-labelledby="shortcutsTitle">
+  <div class="title-line" style="justify-content:space-between"><h2 id="shortcutsTitle">Keyboard Shortcuts</h2><form method="dialog"><button class="control" autofocus>Close</button></form></div>
+  <dl class="shortcuts-list">
+    <div><dt>Play or pause</dt><dd><kbd>Space</kbd></dd></div>
+    <div><dt>Back or forward one second</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+    <div><dt>Back or forward five seconds</dt><dd><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dd></div>
+    <div><dt>Back or forward one frame</dt><dd><kbd>,</kbd> <kbd>.</kbd></dd></div>
+    <div><dt>Toggle annotation overlay</dt><dd><kbd>O</kbd></dd></div>
+    <div><dt>Mute or unmute</dt><dd><kbd>M</kbd></dd></div>
+    <div><dt>Toggle fullscreen</dt><dd><kbd>F</kbd></dd></div>
+    <div><dt>Open or close shortcuts</dt><dd><kbd>?</kbd></dd></div>
+  </dl>
+</dialog>
 <script>
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
+  const stage = $('stage'), timeline = $('timeline'), timelineScroll = $('timelineScroll');
+  const timelineScale = $('timelineScale'), tooltip = $('timelineTip'), recordList = $('recordList');
   const views = [
     ['actions','Actions'],
-    ['timeline_segments','Timeline segments'],
-    ['deferred_observations','Deferred observations']
+    ['timeline_segments','Timeline'],
+    ['deferred_observations','Deferred']
   ];
   const timeFields = {
     start_sec:['start_sec','start_time_sec','start_time','start','begin','begin_time','onset','start_timestamp','start_s','source_start_s'],
@@ -137,16 +445,29 @@
     start_frame:['start_frame','startframe','frame_start','begin_frame'],
     end_frame:['end_frame','endframe','frame_end','finish_frame'],
     frame_index:['frame_index','frame_id','frame','image_id'],
-    source_fps:['source_fps','fps','frame_rate','framerate']
+    source_fps:['source_fps','fps','frame_rate','framerate','source_frame_rate']
+  };
+  const tones = {
+    observed: {label:'Observed', hud:'#73e4b9'},
+    uncertain: {label:'Uncertain', hud:'#ffd083'},
+    unknown: {label:'Unknown', hud:'#b2c3db'},
+    segment: {label:'Segment/Event', hud:'#9cb1ff'}
   };
   const state = {
     records: [], allRecords: [], videoRecords: [], datasets: new Map(), media: {},
-    videoUrl: null, labelName: '', videoName: '', duration: 0, selected: null,
-    currentRows: [], currentMessage: '', formatSummary: ''
+    view:'', statusFilter:'', statusCounts:new Map(), failedWindows:[], spatial:{},
+    videoUrl:null, labelName:'', videoName:'', duration:0, annotationDuration:0, inspectionTime:0,
+    videoState:'empty', labelState:'empty', videoError:'', labelError:'', labelRead:0,
+    selected:null, currentRows:[], currentMessage:'', active:[], formatSummary:'',
+    overlay:true, follow:true, zoom:1, animation:0, lastFollowed:null, evidenceButtons:[],
+    listButtons:[], timelineButtons:[], liveButtons:[], selectedIndex:-1, timelineTime:null
   };
 
-  function setStatus(text, kind='') { const el=$('status'); el.textContent=text; el.className='status '+kind; }
-  function num(v, fallback=null) { const n=Number(v); return Number.isFinite(n) ? n : fallback; }
+  function num(v, fallback=null) {
+    if (v == null || (typeof v==='string' && !v.trim())) return fallback;
+    const n=Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
   function first(...xs) { return xs.find(x => x !== undefined && x !== null && x !== ''); }
   function keyName(k) { return String(k).trim().toLowerCase().replace(/[\s._-]+/g,''); }
   function maybeJson(v) {
@@ -209,10 +530,11 @@
     const get=(aliases)=>first(field(r,aliases),field(nested,aliases));
     if (first(r.id,r.sample_id,r.annotation_id,r.action_id,r.segment_id)===undefined) r.id=String(index+1);
     if (!r.source_media && !r.video) r.source_media=first(get(['source_media','video','video_path','video_file','filename','file','media_path','path']),r.media?.path,media.sourceMedia);
-    r.time=r.time && typeof r.time==='object' ? {...r.time} : {};
+    const time=r.time && typeof r.time==='object' ? r.time : r.timestamp;
+    r.time=time && typeof time==='object' ? {...time} : {};
     for (const [target,aliases] of Object.entries(timeFields)) {
       if (r.time[target]!==undefined) continue;
-      const value=get(aliases);
+      const value=first(field(r.time,aliases),get(aliases));
       if (value!==undefined) r.time[target]=value;
     }
     if (first(r.time.source_fps,r.time.fps,r.source_fps,r.fps)===undefined && media.fps!==undefined) r.time.source_fps=media.fps;
@@ -228,16 +550,17 @@
     if (!r.boxes) r.boxes=get(['boxes','bboxes','bbox','box','bounding_box','bounding_boxes','objects','detections']);
     if (!r.boxes) {
       const x=get(['x','left']), y=get(['y','top']), w=get(['width','w']), h=get(['height','h']);
-      if (x!==null && y!==null && w!==null && h!==null) r.boxes=[{x,y,width:w,height:h}];
+      if ([x,y,w,h].every(value=>value!==undefined)) r.boxes=[{x,y,width:w,height:h}];
     }
     if (typeof r.boxes==='string') r.boxes=maybeJson(r.boxes);
     if (!r.relations) r.relations=get(['relations','relationships','interactions','hand_object_relations','hand_obj_relations']);
     if (typeof r.relations==='string') r.relations=maybeJson(r.relations);
+    if (!r.supervision) r.supervision=get(['supervision']);
     return r;
   }
   function inferFormat(rows, name) {
     const sample=rows.slice(0,30);
-    const keys=new Set(sample.flatMap(r=>[r,r?.time,r?.raw_action,r?.raw_action && r?.evidence_frames?.[0]])
+    const keys=new Set(sample.flatMap(r=>[r,r?.time,r?.labels,r?.label,r?.raw_action,r?.evidence_frames?.[0]])
       .flatMap(r=>Object.keys(r||{}).map(keyName)));
     const has=aliases=>aliases.some(a=>keys.has(keyName(a)));
     const parts=[];
@@ -249,10 +572,10 @@
     if (has(['relations','relationships','interactions'])) parts.push('relations');
     const ext=String(name).toLowerCase().split('.').pop();
     const type=ext==='csv'?'CSV':ext==='tsv'?'TSV':ext==='jsonl'?'JSONL':'JSON';
-    return `${type} · ${parts.length ? parts.join('、') : 'unrecognized fields'} · ${parts.length>=2 ? 'auto-converted' : 'partially converted'}`;
+    return `${type} · ${parts.length ? parts.join(', ') : 'unrecognized fields'} · ${parts.length>=2 ? 'auto-converted' : 'partially converted'}`;
   }
   function normalizeBox(b, i) {
-    if (Array.isArray(b)) return { id:String(i+1), label:'box', xywh:b.slice(0,4).map(Number) };
+    if (Array.isArray(b)) b={xywh:b};
     if (!b || typeof b !== 'object') return null;
     let xywh = b.xywh || b.bbox || b.box;
     if (Array.isArray(xywh)) xywh=xywh.slice(0,4).map(Number);
@@ -261,12 +584,13 @@
       const w=num(first(b.width,b.w),0), h=num(first(b.height,b.h),0);
       xywh=[x,y,w,h];
     }
-    if (xywh.some(v => !Number.isFinite(v))) return null;
+    if (xywh.length!==4 || xywh.some(v=>!Number.isFinite(v))) return null;
     return { id:String(first(b.id,b.track_id,b.trackId,i+1)), label:String(first(b.label,b.category,b.name,'box')), xywh };
   }
-  function normalizeTime(r, mediaFps) {
+  function normalizeTime(r) {
     const t=r.time && typeof r.time==='object' ? r.time : (r.timestamp && typeof r.timestamp==='object' ? r.timestamp : {});
-    const fps=num(first(t.source_fps,t.fps,r.source_fps,r.fps,mediaFps),null);
+    const rate=num(first(t.source_fps,t.fps,r.source_fps,r.fps));
+    const fps=rate>0 ? rate : null;
     let start=num(first(t.start_sec,t.start,t.start_time,t.start_s,t.source_start_s,r.start_sec,r.start,r.start_s,r.source_start_s),null);
     let end=num(first(t.end_sec,t.end,t.end_time,t.end_s,t.source_end_s,r.end_sec,r.end,r.end_s,r.source_end_s),null);
     let stamp=num(first(t.timestamp_sec,t.timestamp,t.timestamp_s,r.timestamp_sec,r.timestamp,r.timestamp_s,timeValue(r)),null);
@@ -277,27 +601,24 @@
     if (end===null && endFrame!==null && fps) end=(endFrame + (String(t.end_convention||'').toLowerCase()==='inclusive' ? 1 : 0))/fps;
     if (stamp===null && frame!==null && fps) stamp=frame/fps;
     if (start===null && stamp===null && r.raw_action) stamp=num(first(r.evidence_frames?.[0]?.timestamp_s),null);
-    const type=String(first(t.interval_type,r.interval_type,'')).toLowerCase();
     if (start!==null && end===null) end=start+(fps ? 1/fps : 0.04);
     if (start!==null && end!==null && end<start) [start,end]=[end,start];
     let mode='video';
     if (start!==null && end!==null) mode='interval';
     else if (stamp!==null) mode='timestamp';
-    else if (type==='frame' || type==='sparse_frame') mode='timestamp';
     return { start, end, stamp, mode, fps };
   }
   function timeValue(r) {
     if (!r || typeof r!=='object') return null;
     return first(r.time_sec,r.timeSeconds,r.time_s);
   }
-  function textLabel(r, object) {
+  function textLabel(r) {
     const l=r.labels || r.label || {};
-    const label=first(typeof l==='string' ? l : undefined,l.action,l.step,l.text,l.class_name,l.class,r.action,r.label,r.raw_action?.label);
-    if (r.kind==='unknown' && label===undefined) return r.unknown_reason ? `[unknown · ${r.unknown_reason}]` : '[unknown]';
-    const text=String(first(object ? label : undefined,typeof l==='string' ? l : undefined,l.action,l.step,l.narration,l.dialogue,l.text,l.class_name,l.class,r.action,r.label,r.raw_action?.label,'unnamed annotation'));
-    return label!==undefined && object && !text.includes(object) ? `${text} · ${object}` : text;
+    const label=first(typeof l==='string' ? l : undefined,l.action,l.step,l.text,l.class_name,l.class,r.action,typeof r.label==='string' ? r.label : undefined,r.raw_action?.label);
+    if (r.kind==='unknown' && label===undefined) return 'Unknown segment';
+    return String(first(label,l.narration,l.dialogue,'Unnamed annotation'));
   }
-  function normalizeRecord(raw, index) {
+  function normalizeRecord(raw, index, original=raw) {
     const r=(raw && typeof raw==='object') ? raw : { label:String(raw) };
     let boxList=r.boxes;
     if (Array.isArray(boxList) && boxList.length===4 && boxList.every(v=>Number.isFinite(Number(v)))) boxList=[boxList];
@@ -305,221 +626,969 @@
     const boxes=Array.isArray(boxList) ? boxList.map(normalizeBox).filter(Boolean) : [];
     const labels=r.labels || r.label || {};
     const relations=Array.isArray(r.relations) ? r.relations : (Array.isArray(r.relationships) ? r.relationships : []);
-    const time=normalizeTime(r, null);
+    const time=normalizeTime(r);
     const object=[r.object,r.raw_action?.object].find(value=>typeof value==='string' && value.trim())?.trim();
     return {
-      raw:r, id:String(first(r.sample_id,r.id,r.annotation_id,r.action_id,r.segment_id,index+1)),
-      sourceMedia:String(first(r.source_media,r.video,r.media?.path)??''),
-      text:textLabel(r,object), labels, boxes, relations, time, supervision:r.supervision||{},
+      raw:original, id:String(first(r.sample_id,r.id,r.annotation_id,r.action_id,r.segment_id,index+1)),
+      sourceMedia:String(first(r.source_media,r.video?.path,r.video?.source_path,r.video,r.media?.path)??''),
+      title:textLabel(r), labels, boxes, relations, time, supervision:r.supervision,
+      hasBoxes:r.boxes!=null, hasRelations:r.relations!=null,
       object, description:first(r.description,labels.narration,r.raw_action?.description),
       status:first(r.status,r.raw_action?.status,r.kind==='unknown' ? 'unknown' : undefined),
-      reason:r.reason, warnings:r.warnings
+      boundaryStatus:first(r.boundary_status,r.raw_action?.boundary_status),
+      reviewStatus:first(r.review_status,r.raw_action?.review_status),
+      reason:first(r.reason,r.unknown_reason), notes:first(r.notes,r.note), warnings:r.warnings,
+      evidence:(Array.isArray(r.evidence_frames) ? r.evidence_frames : []).flatMap(frame=>{
+        const seconds=num(frame?.timestamp_s);
+        return seconds!==null && seconds>=0 ? [{seconds, id:frame.frame_id}] : [];
+      })
     };
   }
-  function recordPosition(rec) {
-    if (rec.time.mode==='interval') return rec.time.start;
-    if (rec.time.mode==='timestamp') return rec.time.stamp;
-    return null;
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
-  function activeAt(rec, t) {
-    if (rec.time.mode==='interval') return t >= rec.time.start && t < rec.time.end;
-    if (rec.time.mode==='timestamp') {
-      const tolerance=Math.max(0.04, (rec.time.fps||video.frameRate||25) ? 0.5/(rec.time.fps||video.frameRate||25) : 0.04);
-      return Math.abs(t-rec.time.stamp)<=tolerance;
-    }
+  function clamp(value,min,max) { return Math.min(max,Math.max(min,value)); }
+  function safeStatus(value) { return typeof value==='string' ? value.trim().toLowerCase() : ''; }
+  function statusTone(value) {
+    const status=safeStatus(value);
+    return status==='observed' || status==='uncertain' || status==='unknown' ? status : 'segment';
+  }
+  function recordPosition(record) { return record.time.start ?? record.time.stamp; }
+  function timecode(time, milliseconds=true) {
+    const ms=Math.max(0,Math.round((Number(time)||0)*1000));
+    const minutes=String(Math.floor(ms/60000)).padStart(2,'0');
+    const seconds=String(Math.floor(ms/1000)%60).padStart(2,'0');
+    return `${minutes}:${seconds}${milliseconds ? '.'+String(ms%1000).padStart(3,'0') : ''}`;
+  }
+  function recordTime(record, precision=3) {
+    const {start,end,stamp,mode}=record.time;
+    if (mode==='interval') return `${start.toFixed(precision)}–${end.toFixed(precision)}s`;
+    if (mode==='timestamp') return `${stamp.toFixed(precision)}s`;
+    return 'Video-level';
+  }
+  function recordTitle(record) {
+    return record.object && !record.title.includes(record.object) ? `${record.title} · ${record.object}` : record.title;
+  }
+  function currentTime() { return state.videoState==='ready' ? video.currentTime : state.inspectionTime; }
+  function timelineDuration() { return state.duration || state.annotationDuration; }
+  function fps(record) {
+    return [record?.time.fps,state.media.fps,video.frameRate].map(value=>num(value)).find(value=>value>0) || 30;
+  }
+  function activeAt(record, time) {
+    const {mode,start,end,stamp}=record.time;
+    if (mode==='interval') return time>=start && time<end;
+    if (mode==='timestamp') return Math.abs(time-stamp)<=Math.max(.04,.5/fps(record));
     return true;
   }
-  function fmt(t) { t=Math.max(0,Number(t)||0); const m=Math.floor(t/60), s=(t%60).toFixed(3).padStart(6,'0'); return `${String(m).padStart(2,'0')}:${s}`; }
-  function color(s) { let h=0; for (const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0; return `hsl(${h%360} 85% 62%)`; }
-  function resizeCanvas() { if (!video.videoWidth) return; canvas.width=video.videoWidth; canvas.height=video.videoHeight; draw(); }
-  function draw() {
-    if (!video.videoWidth) {
-      renderCurrent([]);
-      return;
-    }
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    const active=state.records.filter(r=>activeAt(r,video.currentTime));
-    for (const r of active) {
-      for (const [i,b] of r.boxes.entries()) {
-        const [x,y,w,h]=b.xywh; const c=color(b.label||i); ctx.strokeStyle=c; ctx.lineWidth=Math.max(2,canvas.width/600); ctx.strokeRect(x,y,w,h);
-        ctx.font=`${Math.max(14,canvas.width/70)}px system-ui`; const tag=`${i+1}. ${b.label}`; const tw=ctx.measureText(tag).width+10;
-        ctx.fillStyle='rgba(2,6,23,.82)'; ctx.fillRect(Math.max(0,x),Math.max(0,y-25),tw,24); ctx.fillStyle='#fff'; ctx.fillText(tag,Math.max(5,x+5),Math.max(17,y-7));
-      }
-      const centers={}; for (const b of r.boxes) { const [x,y,w,h]=b.xywh; centers[b.id]=[x+w/2,y+h/2]; }
-      for (const link of r.relations) {
-        const a=centers[first(link.hand,link.from,link.subject)], b=centers[first(link.obj,link.to,link.object)];
-        if (!a||!b) continue; ctx.strokeStyle='#fde047'; ctx.lineWidth=Math.max(2,canvas.width/700); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
-        const text=String(first(link.label,link.relation,link.type,'relation')); ctx.fillStyle='#fef08a'; ctx.fillText(text,(a[0]+b[0])/2,(a[1]+b[1])/2);
-      }
-    }
-    if (active.length) {
-      const lines=active.map(r=>r.text).filter(Boolean).slice(0,4); ctx.font=`${Math.max(16,canvas.width/65)}px system-ui`; const band=35+lines.length*28;
-      ctx.fillStyle='rgba(2,6,23,.78)'; ctx.fillRect(0,canvas.height-band,canvas.width,band); ctx.fillStyle='#fff';
-      lines.forEach((line,i)=>ctx.fillText(line,14,canvas.height-band+25+i*27));
-    }
-    renderCurrent(active);
+
+  function setStatus(text, kind, lines) {
+    $('statusText').textContent=text;
+    $('status').dataset.kind=kind;
+    $('statusMeta').textContent=lines.join('\n');
+    $('status').title=lines.join('\n');
   }
-  function renderCurrent(active) {
-    const el=$('current');
-    const selected=state.selected;
-    const rows=selected && (!active.length || active.includes(selected))
-      ? [selected,...active.filter(r=>r!==selected)] : active;
-    const message=state.records.length ? 'No annotation matches the current time.' : 'No annotations.';
-    if (message===state.currentMessage && rows.length===state.currentRows.length
-      && rows.every((row,i)=>row===state.currentRows[i])) return;
-    state.currentRows=rows;
-    state.currentMessage=message;
-    if (!rows.length) { el.innerHTML=`<p>${message}</p>`; $('raw').textContent='None'; return; }
-    el.innerHTML=rows.map(r=>{
-      const t=r.time.mode==='interval' ? `[${r.time.start.toFixed(3)}, ${r.time.end.toFixed(3)}) s` : r.time.mode==='timestamp' ? `timestamp=${r.time.stamp.toFixed(3)} s` : 'video-level';
-      const masks=Object.entries(r.supervision).filter(([,v])=>v).map(([k])=>`<span class="badge">${escapeHtml(k)}</span>`).join('');
-      const statuses=Object.entries({status:r.status,boundary_status:r.raw.boundary_status,review_status:r.raw.review_status})
-        .filter(([,value])=>first(value)!==undefined)
-        .map(([name,value])=>{
-          const tone=value==='observed' ? ' observed' : value==='uncertain' ? ' uncertain' : '';
-          return `<span class="badge${tone}">${name}: ${escapeHtml(value)}</span>`;
-        }).join('');
-      const warnings=Array.isArray(r.warnings) ? r.warnings : [r.warnings];
-      const details=[r.description,r.reason,...warnings].filter(value=>typeof value==='string' && value.trim());
-      const paragraphs=[...new Set(details)].map(value=>`<p class="annotation-detail">${escapeHtml(value)}</p>`).join('');
-      const frames=Array.isArray(r.raw.evidence_frames) ? r.raw.evidence_frames : [];
-      const evidence=frames.map(frame=>{
-        const seconds=num(first(frame?.timestamp_s),null);
-        if (seconds===null || seconds<0) return '';
-        const label=Number.isInteger(seconds) ? seconds.toFixed(1) : seconds;
-        return `<button type="button" data-timestamp="${seconds}" title="${escapeHtml(first(frame.frame_id,'Seek to evidence frame'))}">${label}s</button>`;
-      }).join('');
-      return `<strong>${escapeHtml(r.text)}</strong><div class="meta">${escapeHtml(r.id)} · ${t}</div>
-        ${statuses ? `<div>${statuses}</div>` : ''}${paragraphs}
-        ${evidence ? `<div class="evidence">${evidence}</div>` : ''}
-        <div>${masks||'<span class="badge off">No supervision mask</span>'}</div>
-        <div class="meta">boxes=${r.boxes.length}, relations=${r.relations.length}</div>`;
-    }).join('<hr>');
-    $('raw').textContent=JSON.stringify(rows[0].raw,null,2);
-  }
-  function escapeHtml(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  function renderList() {
-    $('recordList').innerHTML=state.records.map((r,i)=>{
-      const t=r.time.mode==='interval' ? `${r.time.start.toFixed(2)}–${r.time.end.toFixed(2)}s` : r.time.mode==='timestamp' ? `${r.time.stamp.toFixed(2)}s` : 'video-level';
-      return `<div class="record" data-index="${i}"><strong>${escapeHtml(r.text)}</strong><small>${escapeHtml(r.id)} · ${t}</small></div>`;
-    }).join('');
-    $('recordList').querySelectorAll('.record').forEach(el=>el.addEventListener('click',()=>{
-      state.selected=state.records[Number(el.dataset.index)];
-      const position=recordPosition(state.selected);
-      if (position!==null) video.currentTime=position;
-      draw();
-      highlightList();
-    }));
-    highlightList();
-  }
-  function highlightList() { $('recordList').querySelectorAll('.record').forEach((el,i)=>el.classList.toggle('active',state.records[i]===state.selected)); }
-  function renderTimeline() {
-    const el=$('timeline'); el.innerHTML=''; if (!state.duration) return;
-    for (const r of state.records) { const p=recordPosition(r); if (p===null) continue; const marker=document.createElement('span'); marker.className='marker'; marker.style.left=`${Math.max(0,Math.min(100,p/state.duration*100))}%`; marker.title=`${r.text} @ ${p.toFixed(3)}s`; marker.onclick=()=>video.currentTime=p; el.appendChild(marker); }
+  function updateStatus() {
+    const total=state.allRecords.length, count=state.videoRecords.length;
+    const lines=[];
+    if (state.videoName) lines.push(`Video file: ${state.videoName}`);
+    if (state.labelName) lines.push(`Annotation file: ${state.labelName}`, `Detected: ${state.formatSummary}`);
+    const noMatch=Boolean(state.videoName && total && !state.matchedVideo);
+    if (total) {
+      lines.push(state.matchedVideo ? `Filename matched ${count} of ${total} records.`
+        : noMatch ? `No filename match. Showing all ${count} records.` : `Loaded ${count} records.`);
+      if (state.records.length!==count) lines.push(`${state.records.length} records match the current filters.`);
+    }
+    if (state.videoError || state.labelError) {
+      setStatus(state.videoError ? 'Video unavailable' : 'Annotation load failed','error',[state.videoError,state.labelError,...lines].filter(Boolean));
+    } else if (state.videoState==='loading' || state.labelState==='loading') {
+      setStatus('Reading files…','pending',lines.length ? lines : ['Reading the selected file.']);
+    } else if (state.labelName && !total) {
+      setStatus('Empty view','warn',['This dataset view contains no records.',...lines]);
+    } else if (noMatch) {
+      setStatus('No filename match','warn',lines);
+    } else if (state.labelName) {
+      setStatus(state.videoState==='ready' ? 'Ready to review' : 'Annotations ready','ready',lines);
+    } else if (state.videoState==='ready') {
+      setStatus('Video ready','ready',['Add annotations to start reviewing.',...lines]);
+    } else {
+      setStatus('Awaiting files','pending',['Choose a local video and an annotation file to begin.']);
+    }
   }
   function parseRecords(text, name) {
     const ext=String(name).toLowerCase().split('.').pop();
+    text=text.replace(/^\uFEFF/,'');
     let payload;
     if (ext==='csv' || ext==='tsv') payload=parseDelimited(text,ext==='tsv'?'\t':',');
     else {
-      try { payload=JSON.parse(text); } catch (_) { payload=parseJsonl(text); }
+      try { payload=JSON.parse(text); } catch { payload=parseJsonl(text); }
     }
     const datasets=new Map(views.filter(([key])=>Array.isArray(payload?.[key]))
       .map(([key])=>[key,payload[key]]));
     const multiView=datasets.has('actions') && datasets.size>1;
-    const raw=multiView ? datasets.get('actions') : unwrap(payload);
-    if (!raw.length && !multiView) throw new Error('No recognizable records were found in the annotation file');
+    const rows=multiView ? datasets.get('actions') : unwrap(payload);
+    if (!rows.length && !multiView) throw new Error('No recognizable records were found in the annotation file.');
+
     state.datasets=multiView ? datasets : new Map();
+    state.view=multiView ? 'actions' : '';
     state.media={
       sourceMedia:first(payload?.video?.path,payload?.video?.source_path),
-      fps:first(payload?.video?.source_frame_rate)
+      fps:first(payload?.video?.source_frame_rate,payload?.video?.fps),
+      duration:num(payload?.video?.duration_s),
+      boxes:field(payload,['boxes','bboxes','bbox','box','bounding_box','bounding_boxes','objects','detections'])!=null,
+      relations:field(payload,['relations','relationships','interactions','hand_object_relations','hand_obj_relations'])!=null,
+      supervision:field(payload,['supervision'])!=null
     };
+    state.failedWindows=(Array.isArray(payload?.failed_stages) ? payload.failed_stages : []).flatMap(window=>{
+      const start=num(first(window?.start_s,window?.window_start_s));
+      const end=num(first(window?.end_s,window?.window_end_s));
+      return start!==null && end!==null && end>start ? [{start,end}] : [];
+    });
     state.labelName=name;
-    $('datasetField').hidden=!multiView;
-    $('datasetView').innerHTML=views.filter(([key])=>state.datasets.has(key))
-      .map(([key,label])=>`<option value="${key}">${label} (${datasets.get(key).length})</option>`).join('');
-    $('datasetView').value=multiView ? 'actions' : '';
-    $('recordFilters').hidden=false;
+    state.labelState='ready';
+    state.labelError='';
+    state.statusFilter='';
+    state.inspectionTime=0;
     $('recordSearch').value='';
-    $('recordStatus').value='';
-    $('fileMeta').textContent=`Annotation file: ${name}`;
-    loadDataset(raw);
+    $('recordFilters').hidden=false;
+    $('labelName').textContent=name;
+    $('labelName').title=name;
+    renderViews();
+    loadDataset(rows);
   }
   function loadDataset(rows) {
-    state.formatSummary=inferFormat(rows,state.labelName);
-    state.allRecords=rows.map((row,i)=>normalizeRecord(canonicalize(row,i,state.media),i))
+    const canonical=rows.map((row,index)=>canonicalize(row,index,state.media));
+    state.formatSummary=inferFormat(canonical,state.labelName);
+    const type=state.formatSummary.split(' · ')[0];
+    $('labelMeta').textContent=`${type} · ${rows.length.toLocaleString()} records`;
+    state.allRecords=canonical.map((row,index)=>normalizeRecord(row,index,rows[index]))
       .sort((a,b)=>(recordPosition(a)??-1)-(recordPosition(b)??-1));
     applyVideoFilter();
   }
   function basename(path) { return String(path||'').split(/[\\/]/).pop().toLowerCase(); }
   function applyVideoFilter() {
     const wanted=basename(state.videoName);
-    const matched=wanted ? state.allRecords.filter(r=>basename(r.sourceMedia)===wanted) : [];
-    state.videoRecords=matched.length ? matched : state.allRecords;
+    const matched=wanted ? state.allRecords.filter(record=>basename(record.sourceMedia)===wanted) : [];
+    state.matchedVideo=matched.length>0;
+    state.videoRecords=state.matchedVideo ? matched : state.allRecords;
     state.selected=null;
-    const select=$('recordStatus'), previous=select.value;
-    const statuses=[...new Set(state.videoRecords.map(r=>r.status).filter(value=>typeof value==='string'))].sort();
-    select.innerHTML='<option value="">All statuses</option>'+statuses
-      .map(value=>`<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
-    select.value=statuses.includes(previous) ? previous : '';
+    state.statusCounts=new Map();
+    state.spatial={
+      boxes:state.media.boxes || state.videoRecords.some(record=>record.hasBoxes),
+      relations:state.media.relations || state.videoRecords.some(record=>record.hasRelations),
+      supervision:state.media.supervision || state.videoRecords.some(record=>record.supervision!=null)
+    };
+    state.annotationDuration=state.videoRecords.reduce(
+      (end,record)=>Math.max(end,record.time.end??((record.time.stamp??-1)+1/fps(record))),state.media.duration||0);
+    state.annotationDuration=state.failedWindows.reduce((end,window)=>Math.max(end,window.end),state.annotationDuration);
+    state.inspectionTime=clamp(state.inspectionTime,0,state.annotationDuration);
+    for (const record of state.videoRecords) {
+      const status=safeStatus(record.status);
+      if (status) state.statusCounts.set(status,(state.statusCounts.get(status)||0)+1);
+    }
+    if (!state.statusCounts.has(state.statusFilter)) state.statusFilter='';
+    renderStatusFilters();
     applyRecordFilters();
+  }
+  function renderViews() {
+    const el=$('datasetView');
+    el.hidden=!state.datasets.size;
+    el.innerHTML=views.filter(([key])=>state.datasets.has(key))
+      .map(([key,label])=>`<button class="control" type="button" role="tab" aria-controls="recordList" id="view-${key}"
+        data-view="${key}" aria-selected="${key===state.view}" tabindex="${key===state.view ? 0 : -1}">${label}
+        <span class="mono">(${state.datasets.get(key).length})</span></button>`).join('');
+    if (state.view) {
+      recordList.setAttribute('role','tabpanel');
+      recordList.setAttribute('aria-labelledby',`view-${state.view}`);
+    } else {
+      recordList.removeAttribute('role');
+      recordList.removeAttribute('aria-labelledby');
+    }
+  }
+  function renderStatusFilters() {
+    const statuses=[...state.statusCounts.entries()].sort(([a],[b])=>a.localeCompare(b));
+    $('recordStatus').innerHTML=[['',state.videoRecords.length],...statuses].map(([status,count])=>
+      `<button class="control" type="button" data-status="${escapeHtml(status)}" data-tone="${statusTone(status)}" aria-pressed="${status===state.statusFilter}">
+        ${status ? '<span class="dot" aria-hidden="true"></span>'+escapeHtml(status) : 'All'} <span class="mono">(${count})</span></button>`).join('');
   }
   function applyRecordFilters() {
     const query=$('recordSearch').value.trim().toLowerCase();
-    const status=$('recordStatus').value;
-    state.records=state.videoRecords.filter(r=>{
-      if (status && r.status!==status) return false;
-      return !query || [r.text,r.object,r.description,r.labels.narration,r.id]
+    const status=state.statusFilter;
+    $('clearSearch').hidden=!$('recordSearch').value;
+    state.records=state.videoRecords.filter(record=>{
+      if (status && safeStatus(record.status)!==status) return false;
+      return !query || [record.title,record.object,record.description,record.labels.narration,record.id]
         .some(value=>String(value??'').toLowerCase().includes(query));
     });
     if (!state.records.includes(state.selected)) state.selected=null;
     renderList();
     renderTimeline();
-    const total=state.allRecords.length, count=state.videoRecords.length;
-    if (!state.labelName) {
-      setStatus('Waiting for annotation file');
-    } else if (!total) {
-      setStatus('The selected dataset contains no records','warn');
-    } else {
-      const wanted=basename(state.videoName);
-      const matched=wanted && basename(state.videoRecords[0].sourceMedia)===wanted;
-      const summary=matched ? `matched ${count}/${total} records`
-        : wanted ? `no filename match, using all ${count} records` : `loaded ${count} records`;
-      const showing=query || status ? ` · showing ${state.records.length}/${count} records` : '';
-      setStatus(`Detected: ${state.formatSummary}; ${summary}${showing}`,wanted && !matched ? 'warn' : '');
+    updateStatus();
+    draw(true);
+  }
+  function changeView(view) {
+    if (!state.datasets.has(view) || view===state.view) return;
+    state.view=view;
+    for (const tab of $('datasetView').querySelectorAll('[data-view]')) {
+      const selected=tab.dataset.view===view;
+      tab.setAttribute('aria-selected',selected);
+      tab.tabIndex=selected ? 0 : -1;
     }
+    recordList.setAttribute('aria-labelledby',`view-${view}`);
+    loadDataset(state.datasets.get(view));
+  }
+  function badge(label, value, tone) {
+    return `<span class="badge"${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(label)}${value==null ? '' : ' · '+escapeHtml(value)}</span>`;
+  }
+  function renderCurrent(active, time) {
+    const selected=state.selected;
+    const rows=selected ? [selected,...active.filter(record=>record!==selected)] : active;
+    const message=state.records.length ? 'No annotation at the current time.'
+      : state.labelName ? 'No records match this view.' : 'Load annotations to inspect records.';
+    $('activeCount').textContent=active.length ? `${active.length} active` : selected ? 'Selected' : 'Idle';
+
+    if (message!==state.currentMessage || rows.length!==state.currentRows.length
+      || rows.some((row,index)=>row!==state.currentRows[index])) {
+      state.currentRows=rows;
+      state.currentMessage=message;
+      $('current').innerHTML=rows.length ? rows.map(renderAnnotation).join('') : `<p class="placeholder">${message}</p>`;
+      $('raw').textContent=rows.length ? JSON.stringify(rows[0].raw,null,2) : 'No record selected.';
+      $('copyRaw').disabled=!rows.length;
+      $('copyStatus').textContent='';
+      state.evidenceButtons=[...$('current').querySelectorAll('[data-timestamp]')];
+    }
+    for (const chip of state.evidenceButtons) {
+      const nearby=Math.abs(Number(chip.dataset.timestamp)-time)<=.26;
+      if (nearby && chip.getAttribute('aria-current')!=='true') chip.setAttribute('aria-current','true');
+      if (!nearby && chip.getAttribute('aria-current')==='true') chip.removeAttribute('aria-current');
+    }
+  }
+  function renderAnnotation(record) {
+    const {time, status, boundaryStatus, reviewStatus}=record;
+    const statuses=[status && badge(status,null,statusTone(status)),
+      boundaryStatus && badge('Boundary',String(boundaryStatus).replaceAll('_',' ')),
+      reviewStatus && badge('Review',String(reviewStatus).replaceAll('_',' '))];
+    const masks=Object.entries(record.supervision??{});
+    const supervision=masks.map(([key,value])=>{
+      if (typeof value==='boolean') return badge(String(key).replaceAll('_',' '),value ? 'On' : 'Off');
+      if (value!==null && typeof value!=='object') return badge(String(key).replaceAll('_',' '),value);
+      return badge(String(key).replaceAll('_',' '));
+    });
+    const spatial=[
+      state.spatial.boxes && badge(`Boxes · ${record.boxes.length}`),
+      state.spatial.relations && badge(`Relations · ${record.relations.length}`),
+      state.spatial.supervision && badge('Supervision',masks.length ? 'Available' : 'None'),
+      ...supervision
+    ];
+    const notes=[record.description,record.reason,record.notes,record.warnings].flat()
+      .filter(value=>typeof value==='string' && value.trim());
+    const paragraphs=[...new Set(notes)].map(value=>`<p class="annotation-detail">${escapeHtml(value)}</p>`).join('');
+    const evidence=record.evidence.map(({seconds,id})=>
+      `<button class="control mono" type="button" data-timestamp="${seconds}" title="${escapeHtml(id??'Seek to evidence frame')}">${Number.isInteger(seconds) ? seconds.toFixed(1) : seconds}s</button>`).join('');
+    return `<article class="annotation" data-tone="${statusTone(status)}">
+      <div class="title-line"><h3>${escapeHtml(record.title)}</h3>${record.object ? `<span class="badge object">Object · ${escapeHtml(record.object)}</span>` : ''}</div>
+      <div class="annotation-meta"><span class="mono">${recordTime(record)}</span>
+        ${time.mode==='interval' ? `<span class="pill mono">${(time.end-time.start).toFixed(2)}s</span>` : ''}</div>
+      ${statuses.some(Boolean) ? `<div class="tag-list">${statuses.filter(Boolean).join('')}</div>` : ''}
+      ${paragraphs}
+      ${spatial.some(Boolean) ? `<div class="tag-list">${spatial.filter(Boolean).join('')}</div>` : ''}
+      ${evidence ? `<div class="evidence"><h4>Evidence Frames</h4><div class="evidence-list">${evidence}</div></div>` : ''}
+    </article>`;
+  }
+  function renderList() {
+    $('recordCount').textContent=`${state.records.length.toLocaleString()} / ${state.videoRecords.length.toLocaleString()}`;
+    recordList.innerHTML=state.records.length ? state.records.map((record,index)=>
+      `<button class="record" type="button" data-index="${index}">
+        <span class="dot live-dot" aria-hidden="true"></span>
+        <strong>${escapeHtml(record.title)}</strong>
+        <time class="mono">${recordTime(record,2)}</time>
+        <span class="record-meta">${record.object ? `<span class="badge object">${escapeHtml(record.object)}</span>` : ''}
+          ${record.status ? badge(record.status,null,statusTone(record.status)) : ''}
+          <span class="record-id mono">${escapeHtml(record.id)}</span></span>
+      </button>`).join('') : `<p class="placeholder">${state.labelName ? 'No matching records.' : 'Records will appear here when you load annotations.'}</p>`;
+    state.listButtons=[...recordList.querySelectorAll('.record')];
+    state.liveButtons=[];
+    state.selectedIndex=-1;
+    state.lastFollowed=null;
+  }
+  function updateSelection() {
+    const previous=state.selectedIndex;
+    if (previous>=0) {
+      state.listButtons[previous]?.removeAttribute('aria-current');
+      state.timelineButtons[previous]?.classList.remove('is-selected');
+    }
+    const index=state.records.indexOf(state.selected);
+    state.selectedIndex=index;
+    if (index>=0) {
+      state.listButtons[index]?.setAttribute('aria-current','true');
+      state.timelineButtons[index]?.classList.add('is-selected');
+    }
+  }
+  function updateFollow(active) {
+    for (const button of state.liveButtons) button.classList.remove('is-live');
+    state.liveButtons=state.follow ? active.map(record=>state.listButtons[state.records.indexOf(record)]).filter(Boolean) : [];
+    for (const button of state.liveButtons) button.classList.add('is-live');
+    if (!state.follow || video.paused) return;
+    const firstTimed=active.findIndex(record=>record.time.mode!=='video');
+    const button=state.liveButtons[Math.max(0,firstTimed)];
+    if (!button || button===state.lastFollowed) return;
+    state.lastFollowed=button;
+    const item=button.getBoundingClientRect(), frame=recordList.getBoundingClientRect();
+    if (item.top<frame.top || item.bottom>frame.bottom) {
+      recordList.scrollTo({
+        top:recordList.scrollTop+item.top-frame.top-(recordList.clientHeight-item.height)/2,
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+    }
+  }
+  function selectRecord(index) {
+    state.selected=state.records[index]??null;
+    updateSelection();
+    const time=state.selected && recordPosition(state.selected);
+    if (time!=null) seek(time);
+    else draw();
+  }
+
+  function packLanes(records, duration) {
+    const laneEnds=[];
+    const bars=[];
+    let overflow=0;
+    for (const [index,record] of records.entries()) {
+      const start=recordPosition(record);
+      if (start===null || start>duration || (record.time.end??start)<0) continue;
+      const end=record.time.end??start;
+      let lane=laneEnds.findIndex(lastEnd=>lastEnd<=start);
+      if (lane===-1) {
+        lane=Math.min(laneEnds.length,3);
+        if (laneEnds.length===4) overflow++;
+      }
+      // Keep every record selectable when all four lanes are occupied.
+      const laneEnd=end>start ? end : start+.000001;
+      laneEnds[lane]=Math.max(laneEnds[lane]??-Infinity,laneEnd);
+      bars.push({record,index,start,end,lane});
+    }
+    return {bars,lanes:laneEnds.length,overflow};
+  }
+  function rulerStep(duration,width) {
+    const target=duration/Math.max(1,Math.floor(width/76));
+    if (target>=60) {
+      const minutes=target/60;
+      const unit=10**Math.floor(Math.log10(minutes));
+      return 60*unit*([1,2,5,10].find(value=>value*unit>=minutes)??10);
+    }
+    return [0.1,0.25,0.5,1,2,5,10,15,30,60].find(value=>value>=target)??60;
+  }
+  function renderTimeline() {
+    const duration=timelineDuration();
+    const {bars,lanes,overflow}=packLanes(state.records,duration);
+    const tracks=$('timelineTracks');
+    const legend=$('timelineLegend');
+    const failed=state.failedWindows.filter(window=>window.start<duration && window.end>0);
+    $('timelineCount').textContent=`${bars.length.toLocaleString()} timed`;
+    $('timelineCount').title=overflow ? `${overflow} intervals share the fourth lane.` : '';
+    const present=new Set(bars.map(({record})=>statusTone(record.status)));
+    legend.innerHTML=Object.entries(tones).filter(([tone])=>present.has(tone)).map(([tone,{label}])=>
+      `<span data-tone="${tone}"><i class="dot" aria-hidden="true"></i>${label}</span>`).join('')
+      +(failed.length ? '<span class="legend-failure"><i class="dot" aria-hidden="true"></i>Failed window</span>' : '');
+    legend.hidden=!legend.innerHTML;
+    hideTimelineTip();
+    const width=(timelineScroll.clientWidth||400)*(duration ? state.zoom : 1);
+    const scaleWidth=Math.max(1,width-10);
+    const x=time=>clamp(time/duration,0,1)*scaleWidth;
+    timeline.style.width=`${width}px`;
+    timeline.style.height=`calc(var(--ruler) + var(--lane) * ${Math.max(lanes,1)} + 5px)`;
+    $('zoom').querySelectorAll('[data-zoom]').forEach(button=>button.disabled=!duration);
+    $('playhead').hidden=!duration;
+    state.timelineTime=null;
+
+    const parts=['<div class="timeline-ruler"></div>'];
+    if (duration) {
+      const step=rulerStep(duration,scaleWidth);
+      if (scaleWidth>=66) {
+        for (let time=0; time<duration; time+=step) {
+          if (time>0 && scaleWidth-x(time)<66) break;
+          parts.push(`<div class="timeline-tick mono" style="left:${x(time)}px"><span>${timecode(time,step<1)}</span></div>`);
+        }
+      }
+      parts.push(`<div class="timeline-tick end mono" style="left:100%"><span>${timecode(duration,step<1)}</span></div>`);
+    }
+    for (const window of failed) {
+      parts.push(`<div class="failed-window" style="left:${x(window.start)}px;width:${x(window.end)-x(window.start)}px"></div>`);
+    }
+    for (let lane=0; lane<lanes; lane++) {
+      parts.push(`<div class="timeline-lane" style="top:calc(var(--ruler) + ${lane} * var(--lane))"></div>`);
+    }
+    for (const {record,index,start,end,lane} of bars) {
+      const left=Math.min(x(start),Math.max(0,scaleWidth-4));
+      const barWidth=Math.max(4,x(end)-x(start));
+      const title=barWidth>=44 ? `<span>${escapeHtml(record.title)}</span>` : '';
+      parts.push(`<button class="timeline-bar" type="button" data-index="${index}" data-tone="${statusTone(record.status)}"
+        aria-label="${escapeHtml(timelineDescription(record))}" style="left:${left}px;width:${barWidth}px;top:calc(var(--ruler) + ${lane} * var(--lane) + 4px)">${title}</button>`);
+    }
+    if (!bars.length) parts.push(`<p class="timeline-empty">${state.labelName ? 'No timed records in this view.' : 'Timed annotations will appear here.'}</p>`);
+    tracks.innerHTML=parts.join('');
+    state.timelineButtons=[];
+    tracks.querySelectorAll('.timeline-bar').forEach(button=>state.timelineButtons[Number(button.dataset.index)]=button);
+    updateSelection();
+    updatePlayhead(currentTime());
+  }
+  function timelineDescription(record) {
+    const {start,end,stamp,mode}=record.time;
+    const range=mode==='interval' ? `[${start.toFixed(3)}, ${end.toFixed(3)})s · ${(end-start).toFixed(2)}s`
+      : `${stamp.toFixed(3)}s · Event`;
+    return `${recordTitle(record)} · ${range} · ${record.status??tones.segment.label}`;
+  }
+  function updatePlayhead(time) {
+    const duration=timelineDuration();
+    if (!duration || time===state.timelineTime) return;
+    state.timelineTime=time;
+    const fraction=clamp(time/duration,0,1);
+    $('playhead').style.left=`${fraction*100}%`;
+    if (state.zoom===1 || video.paused || pointer!==null) return;
+    const x=fraction*timelineScale.clientWidth+5;
+    const {scrollLeft,clientWidth}=timelineScroll;
+    if (x<scrollLeft || x>scrollLeft+clientWidth-10) timelineScroll.scrollLeft=x-clientWidth*.2;
+  }
+  function setZoom(level) {
+    state.zoom=level;
+    for (const button of $('zoom').querySelectorAll('[data-zoom]')) {
+      button.setAttribute('aria-pressed',Number(button.dataset.zoom)===level);
+    }
+    renderTimeline();
+    if (!timelineDuration()) return;
+    const left=clamp(currentTime()/timelineDuration(),0,1)*timelineScale.clientWidth-timelineScroll.clientWidth/2;
+    timelineScroll.scrollTo({left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }
+  function showTimelineTip(button,x,y) {
+    tooltip.textContent=button.getAttribute('aria-label');
+    tooltip.hidden=false;
+    const {width,height}=tooltip.getBoundingClientRect();
+    tooltip.style.left=`${clamp(x+12,8,window.innerWidth-width-8)}px`;
+    tooltip.style.top=`${y-height-12>=8 ? y-height-12 : y+16}px`;
+  }
+  function hideTimelineTip() { tooltip.hidden=true; }
+  function color(label) {
+    let hash=0;
+    for (const c of String(label)) hash=(hash*31+c.charCodeAt(0))>>>0;
+    return hash%360;
+  }
+  function resizeCanvas() {
+    const {videoWidth,videoHeight}=video;
+    if (!videoWidth || !videoHeight || state.videoState!=='ready') return;
+    const {width:boxWidth,height:boxHeight}=video.getBoundingClientRect();
+    const scale=Math.min(boxWidth/videoWidth,boxHeight/videoHeight);
+    const width=videoWidth*scale, height=videoHeight*scale;
+    if (!scale) return;
+    const pixelScale=Math.max(1,scale*window.devicePixelRatio);
+    canvas.width=Math.round(videoWidth*pixelScale);
+    canvas.height=Math.round(videoHeight*pixelScale);
+    canvas.style.width=`${width}px`;
+    canvas.style.height=`${height}px`;
+    canvas.style.left=`${(boxWidth-width)/2}px`;
+    canvas.style.top=`${(boxHeight-height)/2}px`;
+    draw(true);
+  }
+  function roundedBox(x,y,width,height,radius,fill,stroke) {
+    ctx.beginPath();
+    ctx.roundRect(x,y,width,height,radius);
+    ctx.fillStyle=fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle=stroke;
+      ctx.stroke();
+    }
+  }
+  function ellipsize(text, width) {
+    if (ctx.measureText(text).width<=width) return text;
+    const chars=Array.from(text);
+    let low=0, high=chars.length;
+    while (low<high) {
+      const middle=Math.ceil((low+high)/2);
+      if (ctx.measureText(chars.slice(0,middle).join('')+'…').width<=width) low=middle;
+      else high=middle-1;
+    }
+    return chars.slice(0,low).join('')+'…';
+  }
+  function canvasTag(text, x, y, font, width, height, centered=false) {
+    const padding=font*.4, tagHeight=font*1.4;
+    const label=ellipsize(text,Math.max(0,width-2*padding));
+    const tagWidth=ctx.measureText(label).width+padding*2;
+    const left=clamp(x-(centered ? tagWidth/2 : 0),0,Math.max(0,width-tagWidth));
+    const top=clamp(y-tagHeight,0,Math.max(0,height-tagHeight));
+    roundedBox(left,top,tagWidth,tagHeight,font*.3,'rgba(9, 13, 22, .88)');
+    ctx.fillStyle='#f8fafc';
+    ctx.fillText(label,left+padding,top+tagHeight/2);
+  }
+  function drawSpatial(record, width, height, font) {
+    const centers=new Map();
+    ctx.textBaseline='middle';
+    ctx.font=`600 ${font}px system-ui, sans-serif`;
+    for (const box of record.boxes) {
+      const [x,y,w,h]=box.xywh;
+      const hue=color(box.label);
+      ctx.fillStyle=`hsl(${hue} 86% 63% / 10%)`;
+      ctx.fillRect(x,y,w,h);
+      ctx.strokeStyle=`hsl(${hue} 86% 63%)`;
+      ctx.lineWidth=Math.max(1,width/680);
+      ctx.strokeRect(x,y,w,h);
+      centers.set(box.id,[x+w/2,y+h/2]);
+      canvasTag(box.label,x,y,font,width,height);
+    }
+    for (const link of record.relations) {
+      if (!link || typeof link!=='object') continue;
+      const a=centers.get(String(first(link.hand,link.from,link.subject)));
+      const b=centers.get(String(first(link.obj,link.to,link.object)));
+      if (!a || !b) continue;
+      ctx.strokeStyle='#ffdd82';
+      ctx.lineWidth=Math.max(1,width/800);
+      ctx.beginPath();
+      ctx.moveTo(...a);
+      ctx.lineTo(...b);
+      ctx.stroke();
+      const label=String(first(link.label,link.relation,link.type,'Relation'));
+      canvasTag(label,(a[0]+b[0])/2,(a[1]+b[1])/2+font*.7,font,width,height,true);
+    }
+  }
+  function drawHud(active, width, height, font, step) {
+    const rows=active.slice(0,4).map(record=>({
+      text:recordTitle(record), dot:tones[statusTone(record.status)].hud
+    }));
+    if (active.length>4) rows.push({text:`+${active.length-4} more`,dot:tones.unknown.hud});
+    const padding=font*.6, gutter=font*1.05, margin=Math.min(font*.75,width*.05);
+    const maxWidth=width-2*margin;
+    const textWidth=Math.max(0,maxWidth-2*padding-gutter);
+    ctx.font=`600 ${font}px system-ui, sans-serif`;
+    ctx.textBaseline='middle';
+    for (const row of rows) row.text=ellipsize(row.text,textWidth);
+    const boxWidth=Math.min(maxWidth,Math.max(...rows.map(row=>ctx.measureText(row.text).width))+2*padding+gutter);
+    const boxHeight=step*rows.length+2*padding;
+    const x=(width-boxWidth)/2, y=Math.max(0,height-boxHeight-margin);
+    ctx.lineWidth=Math.max(.8,font*.04);
+    roundedBox(x,y,boxWidth,boxHeight,font*.55,'rgba(9, 13, 22, 0.82)','rgba(221, 234, 255, 0.39)');
+    rows.forEach((row,index)=>{
+      const center=y+padding+(index+.5)*step;
+      ctx.beginPath();
+      ctx.arc(x+padding+font*.26,center,font*.17,0,Math.PI*2);
+      ctx.fillStyle=row.dot;
+      ctx.fill();
+      ctx.fillStyle='#f7faff';
+      ctx.fillText(row.text,x+padding+gutter,center);
+    });
+  }
+  function drawOverlay(active) {
+    if (state.videoState!=='ready' || !video.videoWidth) return;
+    const {videoWidth:width,videoHeight:height}=video;
+    const scale=canvas.width/width;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if (!state.overlay || !active.length) return;
+    ctx.setTransform(scale,0,0,canvas.height/height,0,0);
+    const fontSize=Math.round(Math.max(15,Math.min(32,canvas.width/72)));
+    const lineHeight=Math.round(fontSize*1.45);
+    const font=Math.min(fontSize/scale,height/10);
+    const step=(lineHeight/fontSize)*font;
+    for (const record of active) drawSpatial(record,width,height,font*.84);
+    drawHud(active,width,height,font,step);
+  }
+  function updateTransport(time) {
+    const duration=timelineDuration();
+    const scrubber=$('scrubber');
+    scrubber.disabled=!duration;
+    if (Number(scrubber.max)!==duration) scrubber.max=duration;
+    scrubber.value=time;
+    scrubber.style.setProperty('--progress',`${duration ? time/duration*100 : 0}%`);
+    $('clock').textContent=`${timecode(time)} / ${timecode(duration)}`;
+    $('play').disabled=state.videoState!=='ready';
+    $('fullscreen').disabled=state.videoState!=='ready' || !stage.requestFullscreen;
+    for (const button of $('steps').children) button.disabled=!duration;
+  }
+  function draw(force=false) {
+    const time=currentTime();
+    const active=state.records.filter(record=>activeAt(record,time));
+    const changed=active.length!==state.active.length || active.some((record,index)=>record!==state.active[index]);
+    if (changed || force) {
+      state.active=active;
+      drawOverlay(active);
+      updateFollow(active);
+    }
+    renderCurrent(active,time);
+    updatePlayhead(time);
+    updateTransport(time);
+  }
+  function seek(time) {
+    const duration=timelineDuration();
+    if (!duration || !Number.isFinite(time)) return;
+    const target=clamp(time,0,duration);
+    if (state.videoState==='ready') video.currentTime=target;
+    else state.inspectionTime=target;
     draw();
   }
-  function loadVideoFile(file) { if (!file) return; $('videoName').textContent=file.name; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`Video file: ${file.name}`; applyVideoFilter(); setStatus('Reading video metadata…'); }
-  async function loadLabelFile(file) { if (!file) return; $('labelName').textContent=file.name; try { parseRecords(await file.text(),file.name); } catch (err) { setStatus(err.message,'error'); } }
-  function setupDropZone(zoneId, inputId, handler) {
-    const zone=$(zoneId), input=$(inputId); zone.addEventListener('click',e=>{ if (e.target!==input && e.target.tagName!=='BUTTON') input.click(); });
-    ['dragenter','dragover'].forEach(type=>zone.addEventListener(type,e=>{ e.preventDefault(); e.stopPropagation(); zone.classList.add('dragover'); }));
-    ['dragleave','drop'].forEach(type=>zone.addEventListener(type,e=>{ e.preventDefault(); e.stopPropagation(); zone.classList.remove('dragover'); }));
-    zone.addEventListener('drop',e=>handler(e.dataTransfer.files[0])); input.addEventListener('change',e=>handler(e.target.files[0]));
+  function stepFrame(direction) {
+    if (!timelineDuration()) return;
+    const time=currentTime();
+    const record=state.active.find(row=>row===state.selected)??state.active.find(row=>row.time.fps)??state.selected;
+    const rate=fps(record);
+    if (!video.paused) video.pause();
+    const position=time*rate;
+    const frame=direction>0 ? Math.floor(position+.001)+1 : Math.ceil(position-.001)-1;
+    seek(frame/rate);
   }
-  $('videoButton').onclick=e=>{ e.stopPropagation(); $('videoFile').click(); }; $('labelButton').onclick=e=>{ e.stopPropagation(); $('labelFile').click(); };
-  setupDropZone('videoDrop','videoFile',loadVideoFile); setupDropZone('labelDrop','labelFile',loadLabelFile);
-  $('datasetView').addEventListener('change',e=>{
-    const rows=state.datasets.get(e.target.value);
-    if (rows) loadDataset(rows);
+  function updatePlayback() {
+    const playing=!video.paused && !video.ended;
+    $('playLabel').textContent=playing ? 'Pause' : 'Play';
+    $('playIcon').setAttribute('href',playing ? '#i-pause' : '#i-play');
+    recordList.classList.toggle('is-playing',playing);
+    state.lastFollowed=null;
+    if (playing && !state.animation) state.animation=requestAnimationFrame(animate);
+    if (!playing && state.animation) {
+      cancelAnimationFrame(state.animation);
+      state.animation=0;
+    }
+    draw(true);
+  }
+  function animate() {
+    state.animation=0;
+    if (video.paused || video.ended) return;
+    draw();
+    state.animation=requestAnimationFrame(animate);
+  }
+  function togglePlay() {
+    if (state.videoState!=='ready') return;
+    if (video.paused || video.ended) {
+      video.play().catch(()=>{
+        setStatus('Playback unavailable','error',['The browser could not start playback for this video.']);
+      });
+    } else video.pause();
+  }
+  function toggleOverlay() {
+    state.overlay=!state.overlay;
+    $('overlayButton').setAttribute('aria-pressed',state.overlay);
+    canvas.hidden=!state.overlay || state.videoState!=='ready';
+    draw(true);
+  }
+  function toggleMute() { video.muted=!video.muted; }
+  function updateMute() {
+    $('muteIcon').setAttribute('href',video.muted ? '#i-muted' : '#i-volume');
+    $('mute').setAttribute('aria-pressed',video.muted);
+    $('mute').setAttribute('aria-label',video.muted ? 'Unmute audio' : 'Mute audio');
+    $('mute').title=video.muted ? 'Unmute audio (M)' : 'Mute audio (M)';
+  }
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement===stage) await document.exitFullscreen();
+      else if (state.videoState==='ready' && stage.requestFullscreen) await stage.requestFullscreen();
+    } catch {
+      setStatus('Fullscreen unavailable','warn',['The browser could not change fullscreen mode.']);
+    }
+  }
+
+  function applyTheme(theme) {
+    const dark=theme==='dark';
+    document.documentElement.dataset.theme=theme;
+    $('themeLabel').textContent=dark ? 'Cinema Dark' : 'Light Studio';
+    $('themeIcon').setAttribute('href',dark ? '#i-sun' : '#i-moon');
+    $('themeButton').setAttribute('aria-label',dark ? 'Switch to Light Studio theme' : 'Switch to Cinema Dark theme');
+  }
+  function toggleTheme() {
+    const theme=document.documentElement.dataset.theme==='dark' ? 'light' : 'dark';
+    applyTheme(theme);
+    try { localStorage.setItem('unified-player-theme',theme); } catch {}
+  }
+  function showShortcuts() {
+    const shortcuts=$('shortcuts');
+    if (shortcuts.open) shortcuts.close();
+    else shortcuts.showModal();
+  }
+  async function copyRaw() {
+    if (!state.currentRows.length) return;
+    const raw=$('raw');
+    try {
+      await navigator.clipboard.writeText(raw.textContent);
+      $('copyStatus').textContent='Copied to clipboard';
+      return;
+    } catch {}
+    const range=document.createRange();
+    range.selectNodeContents(raw);
+    const selection=window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    let copied=false;
+    try { copied=document.execCommand('copy'); } catch {}
+    if (copied) selection.removeAllRanges();
+    $('copyStatus').textContent=copied ? 'Copied to clipboard' : 'JSON selected. Use your copy shortcut.';
+  }
+
+  function loadVideoFile(file) {
+    if (!file) return;
+    const previous=state.videoUrl;
+    state.videoUrl=URL.createObjectURL(file);
+    state.videoName=file.name;
+    state.videoState='loading';
+    state.videoError='';
+    state.duration=0;
+    state.inspectionTime=0;
+    $('videoName').textContent=file.name;
+    $('videoName').title=file.name;
+    $('videoMeta').textContent='Reading video metadata…';
+    stage.classList.remove('has-video');
+    video.hidden=true;
+    canvas.hidden=true;
+    $('empty').hidden=false;
+    video.src=state.videoUrl;
+    if (previous) URL.revokeObjectURL(previous);
+    applyVideoFilter();
+  }
+  async function loadLabelFile(file) {
+    if (!file) return;
+    const read=++state.labelRead;
+    state.labelState='loading';
+    state.labelError='';
+    $('labelMeta').textContent='Reading annotations…';
+    updateStatus();
+    try {
+      const text=await file.text();
+      if (read===state.labelRead) parseRecords(text,file.name);
+    } catch (error) {
+      if (read!==state.labelRead) return;
+      state.labelState='error';
+      state.labelError=`${file.name} — ${error.message}`;
+      $('labelMeta').textContent=state.labelName ? `Load failed · keeping ${state.labelName}` : 'Could not read annotations';
+      updateStatus();
+    }
+  }
+  function setupFileInput(zoneId,inputId,buttonId,handler) {
+    const input=$(inputId);
+    $(zoneId).addEventListener('click',event=>{
+      if (event.target!==input && !event.target.closest('button')) input.click();
+    });
+    $(buttonId).addEventListener('click',()=>input.click());
+    input.addEventListener('change',()=>{
+      handler(input.files[0]);
+      input.value='';
+    });
+  }
+  function fileKind(file) {
+    if (/\.(jsonl?|[ct]sv)$/i.test(file.name) || /^(application\/json|text\/csv|text\/tab-separated-values)$/i.test(file.type)) return 'labels';
+    if (file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|ogv|ogg|mkv|avi|mpg|mpeg|3gp)$/i.test(file.name)) return 'video';
+    return '';
+  }
+  function clearDrag() {
+    document.body.classList.remove('dragging');
+    $('videoDrop').classList.remove('drop-target');
+    $('labelDrop').classList.remove('drop-target');
+  }
+  function handleDrag(event) {
+    if (!Array.from(event.dataTransfer.types).includes('Files')) return;
+    event.preventDefault();
+    document.body.classList.add('dragging');
+    $('videoDrop').classList.toggle('drop-target',Boolean(event.target.closest('#videoDrop')));
+    $('labelDrop').classList.toggle('drop-target',Boolean(event.target.closest('#labelDrop')));
+    if (event.type==='dragover') event.dataTransfer.dropEffect='copy';
+  }
+  function handleDrop(event) {
+    const files=Array.from(event.dataTransfer.files);
+    if (!files.length) return;
+    event.preventDefault();
+    clearDrag();
+    const clip=files.find(file=>fileKind(file)==='video');
+    const labels=files.find(file=>fileKind(file)==='labels');
+    if (clip) loadVideoFile(clip);
+    if (labels) loadLabelFile(labels);
+    if (!clip && !labels) setStatus('Unsupported file','warn',['Drop a local video or a JSON, JSONL, CSV, or TSV annotation file.']);
+  }
+  let pointer=null;
+  function scrubTimeline(event) {
+    const bounds=timelineScale.getBoundingClientRect();
+    seek((event.clientX-bounds.left)/bounds.width*timelineDuration());
+  }
+  timeline.addEventListener('pointerdown',event=>{
+    if (!timelineDuration() || event.button!==0 || event.target.closest('.timeline-bar')) return;
+    if (event.pointerType==='touch' && !event.target.closest('.timeline-ruler')) return;
+    pointer=event.pointerId;
+    timeline.setPointerCapture(pointer);
+    hideTimelineTip();
+    scrubTimeline(event);
+  });
+  timeline.addEventListener('pointermove',event=>{
+    if (event.pointerId===pointer) {
+      scrubTimeline(event);
+      return;
+    }
+    const bar=event.target.closest('.timeline-bar');
+    if (bar && event.pointerType!=='touch') showTimelineTip(bar,event.clientX,event.clientY);
+    else hideTimelineTip();
+  });
+  timeline.addEventListener('lostpointercapture',()=>pointer=null);
+  timeline.addEventListener('pointerleave',hideTimelineTip);
+  timelineScroll.addEventListener('scroll',hideTimelineTip);
+  timeline.addEventListener('focusin',event=>{
+    const bar=event.target.closest('.timeline-bar');
+    if (!bar) return;
+    const bounds=bar.getBoundingClientRect();
+    showTimelineTip(bar,bounds.left+bounds.width/2,bounds.top);
+  });
+  timeline.addEventListener('focusout',hideTimelineTip);
+  timeline.addEventListener('click',event=>{
+    const bar=event.target.closest('.timeline-bar');
+    if (bar) selectRecord(Number(bar.dataset.index));
+    else if (event.pointerType==='touch' && !event.target.closest('.timeline-ruler')) scrubTimeline(event);
+  });
+  $('zoom').addEventListener('click',event=>{
+    const button=event.target.closest('[data-zoom]');
+    if (button) setZoom(Number(button.dataset.zoom));
+  });
+
+  recordList.addEventListener('click',event=>{
+    const button=event.target.closest('.record');
+    if (button) selectRecord(Number(button.dataset.index));
+  });
+  $('follow').addEventListener('click',()=>{
+    state.follow=!state.follow;
+    $('follow').setAttribute('aria-pressed',state.follow);
+    state.lastFollowed=null;
+    updateFollow(state.active);
   });
   $('recordSearch').addEventListener('input',applyRecordFilters);
-  $('recordStatus').addEventListener('change',applyRecordFilters);
-  $('current').addEventListener('click',e=>{
-    const button=e.target.closest('button[data-timestamp]');
-    if (button) {
-      video.currentTime=Number(button.dataset.timestamp);
-      draw();
-    }
+  $('clearSearch').addEventListener('click',()=>{
+    $('recordSearch').value='';
+    $('recordSearch').focus();
+    applyRecordFilters();
   });
-  video.addEventListener('loadedmetadata',()=>{ state.duration=video.duration||0; $('scrubber').max=state.duration; $('scrubber').disabled=false; $('clock').textContent=`00:00.000 / ${fmt(state.duration)}`; resizeCanvas(); applyVideoFilter(); });
-  video.addEventListener('loadeddata',resizeCanvas); video.addEventListener('resize',resizeCanvas);
-  video.addEventListener('timeupdate',()=>{ $('scrubber').value=video.currentTime; $('clock').textContent=`${fmt(video.currentTime)} / ${fmt(video.duration)}`; draw(); });
-  video.addEventListener('play',()=>{ $('play').textContent='Pause'; }); video.addEventListener('pause',()=>{ $('play').textContent='Play'; });
-  $('play').onclick=()=>video.paused ? video.play() : video.pause(); $('speed').onchange=e=>video.playbackRate=Number(e.target.value); $('scrubber').oninput=e=>{ video.currentTime=Number(e.target.value); draw(); };
-  window.addEventListener('resize',resizeCanvas);
-  function loop(){ if (!video.paused) draw(); requestAnimationFrame(loop); } loop();
+  $('recordStatus').addEventListener('click',event=>{
+    const button=event.target.closest('[data-status]');
+    if (!button) return;
+    state.statusFilter=button.dataset.status;
+    for (const filter of $('recordStatus').children) {
+      filter.setAttribute('aria-pressed',filter===button);
+    }
+    applyRecordFilters();
+  });
+  $('datasetView').addEventListener('click',event=>{
+    const tab=event.target.closest('[data-view]');
+    if (tab) changeView(tab.dataset.view);
+  });
+  $('datasetView').addEventListener('keydown',event=>{
+    const tabs=[...$('datasetView').querySelectorAll('[data-view]')];
+    const index=tabs.indexOf(event.target);
+    if (index===-1) return;
+    const next={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+    if (next===undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    changeView(tabs[next].dataset.view);
+    tabs[next].focus();
+  });
+  $('current').addEventListener('click',event=>{
+    const chip=event.target.closest('[data-timestamp]');
+    if (chip) seek(Number(chip.dataset.timestamp));
+  });
+  $('copyRaw').addEventListener('click',copyRaw);
+
+  setupFileInput('videoDrop','videoFile','videoButton',loadVideoFile);
+  setupFileInput('labelDrop','labelFile','labelButton',loadLabelFile);
+  ['dragenter','dragover'].forEach(type=>window.addEventListener(type,handleDrag));
+  window.addEventListener('dragleave',event=>{ if (!event.relatedTarget) clearDrag(); });
+  window.addEventListener('drop',handleDrop);
+  window.addEventListener('blur',clearDrag);
+  video.addEventListener('loadedmetadata',()=>{
+    state.duration=Number.isFinite(video.duration) && video.duration>0 ? video.duration : 0;
+    state.videoState='ready';
+    video.hidden=false;
+    canvas.hidden=!state.overlay;
+    $('empty').hidden=true;
+    stage.classList.add('has-video');
+    $('videoMeta').textContent=`${video.videoWidth} × ${video.videoHeight} · ${timecode(state.duration)}`;
+    video.playbackRate=Number($('speed').value);
+    resizeCanvas();
+    applyVideoFilter();
+  });
+  video.addEventListener('error',()=>{
+    if (!state.videoUrl) return;
+    state.videoState='error';
+    state.videoError=`The browser could not open ${state.videoName}. Check that its format and codec are supported.`;
+    state.duration=0;
+    video.hidden=true;
+    canvas.hidden=true;
+    $('empty').hidden=false;
+    stage.classList.remove('has-video');
+    $('videoMeta').textContent='Could not open video';
+    updatePlayback();
+    renderTimeline();
+    updateStatus();
+  });
+  video.addEventListener('durationchange',()=>{
+    if (state.videoState!=='ready' || !Number.isFinite(video.duration)) return;
+    state.duration=video.duration;
+    $('videoMeta').textContent=`${video.videoWidth} × ${video.videoHeight} · ${timecode(state.duration)}`;
+    renderTimeline();
+    draw();
+  });
+  ['timeupdate','seeking','seeked'].forEach(type=>video.addEventListener(type,()=>draw()));
+  ['play','pause','ended'].forEach(type=>video.addEventListener(type,updatePlayback));
+  video.addEventListener('resize',resizeCanvas);
+  video.addEventListener('volumechange',updateMute);
+  stage.addEventListener('click',togglePlay);
+  $('play').addEventListener('click',togglePlay);
+  $('scrubber').addEventListener('input',event=>seek(Number(event.target.value)));
+  $('speed').addEventListener('change',event=>video.playbackRate=Number(event.target.value));
+  $('steps').addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.frame) stepFrame(Number(button.dataset.frame));
+    else seek(currentTime()+Number(button.dataset.step));
+  });
+  $('overlayButton').addEventListener('click',toggleOverlay);
+  $('mute').addEventListener('click',toggleMute);
+  $('fullscreen').addEventListener('click',toggleFullscreen);
+  document.addEventListener('fullscreenchange',()=>{
+    const full=document.fullscreenElement===stage;
+    $('fullscreen').setAttribute('aria-label',full ? 'Exit fullscreen' : 'Fullscreen');
+    resizeCanvas();
+  });
+  $('helpButton').addEventListener('click',showShortcuts);
+  $('themeButton').addEventListener('click',toggleTheme);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+      || event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const key=event.key.toLowerCase();
+    if ($('shortcuts').open && key!=='?') return;
+    if (key===' ' && event.target.closest?.('button, summary')) return;
+    switch (key) {
+      case ' ': togglePlay(); break;
+      case 'arrowleft': seek(currentTime()-(event.shiftKey ? 5 : 1)); break;
+      case 'arrowright': seek(currentTime()+(event.shiftKey ? 5 : 1)); break;
+      case ',': stepFrame(-1); break;
+      case '.': stepFrame(1); break;
+      case 'o': toggleOverlay(); break;
+      case 'm': toggleMute(); break;
+      case 'f': toggleFullscreen(); break;
+      case '?': showShortcuts(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  if (typeof ResizeObserver!=='undefined') {
+    let timelineWidth=timelineScroll.clientWidth;
+    const observer=new ResizeObserver(entries=>{
+      for (const {target} of entries) {
+        if (target===stage) resizeCanvas();
+        else if (timelineWidth!==target.clientWidth) {
+          timelineWidth=target.clientWidth;
+          renderTimeline();
+        }
+      }
+    });
+    observer.observe(stage);
+    observer.observe(timelineScroll);
+  }
+  window.addEventListener('resize',()=>{
+    resizeCanvas();
+    if (typeof ResizeObserver==='undefined') renderTimeline();
+  });
+  applyTheme(document.documentElement.dataset.theme);
+  updateMute();
+  renderList();
+  renderTimeline();
+  draw();
 })();
 </script>
 </body>

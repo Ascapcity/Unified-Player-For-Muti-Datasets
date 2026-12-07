@@ -1,12 +1,23 @@
 # Usage Guide
 
-Open `unified_player.html`, choose one video file and one JSON, JSONL, CSV, or TSV annotation file, and press **Play**. The player detects the file type and common field names before converting each record to a shared structure. If an annotation file contains multiple videos, records are filtered by the selected video's basename and `source_media` when possible.
+Open `unified_player.html` in a browser. Use **Browse** or drop a video and a JSON, JSONL, CSV, or TSV annotation file anywhere in the player. The header status shows the detected fields. When an annotation file contains several videos, the player uses the selected video's basename to match `source_media` when possible.
 
-The player runs entirely in the browser. Annotation files are read locally and no server is required.
+## Review a video
 
-For a `machine-draft` action discovery JSON, the player opens **Actions** by default. Use **Dataset View** in **Records** to inspect **Timeline segments** or **Deferred observations**, when available. The player uses the draft's video path and frame rate as fallbacks for records missing that metadata.
+- Click the video or use **Play** to control playback. Use the scrubber, skip by a second, or step by a frame. Frame steps use the current annotation or media FPS when available and fall back to 30 FPS.
+- Use **1x**, **2x**, **4x**, or **8x** to zoom the timeline. Concurrent intervals use up to four lanes. Hover over a bar for its range and status, select it to seek to the start, or drag the ruler to scrub. Hatching marks failed machine-draft windows.
+- Use **Search records** and the status filter pills to narrow the list, timeline, and overlay. **Follow** highlights live records and scrolls the list during playback. Machine-draft files open in **Actions**, with **Timeline** and **Deferred** tabs when available.
+- Select an **Evidence Frames** timestamp to seek to it. Open **Raw Record** to inspect or copy the source JSON.
+- Switch between **Light Studio** and **Cinema Dark** from the header. The browser remembers the selected theme when local storage is available.
 
-Use the read-only **Search records** and status filters to narrow the list, timeline markers, and playback overlay. Select a record to jump to its start or timestamp. **Current annotation** displays available status, review details, and evidence timestamps. Select an evidence timestamp to seek to that frame.
+| Shortcut | Action |
+| --- | --- |
+| Space | Play or pause |
+| Left / Right Arrow | Seek one second |
+| Shift + Left / Right Arrow | Seek five seconds |
+| Comma / Period | Step one frame |
+| O / M / F | Toggle overlay, mute, or fullscreen |
+| ? | Open or close shortcuts |
 
 ## Supported fields
 
@@ -16,6 +27,7 @@ Use the read-only **Search records** and status filters to narrow the list, time
 - Text labels: `labels.action`, `labels.step`, `labels.narration`, and `labels.dialogue`.
 - Boxes: `xywh`, `bbox`, or `x`, `y`, `width`, and `height`.
 - Relations: `hand`/`obj`, `from`/`to`, or `subject`/`object`.
+- Supervision flags and machine-draft metadata, including the fallback video path and source frame rate.
 - JSON arrays, `records`, `annotations`, `data`, `samples`, and JSONL.
 - CSV/TSV files with a header row and common field names.
 
@@ -36,4 +48,4 @@ Use the read-only **Search records** and status filters to narrow the list, time
 ]
 ```
 
-Records without a reliable time interval are displayed as video-level annotations. Unknown custom nested structures remain visible in the raw-record panel and are reported as partially converted; the player does not invent temporal semantics.
+Records without a usable interval or timestamp are displayed as video-level annotations. For custom nested structures, check the header status for detected fields and open **Raw Record** for the original JSON.
