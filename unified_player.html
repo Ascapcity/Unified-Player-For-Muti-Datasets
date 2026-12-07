@@ -15,8 +15,8 @@
     .toolbar,.panel { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:14px; }
     .toolbar { display:grid; grid-template-columns:repeat(2,minmax(250px,1fr)); gap:12px; margin:18px 0; }
     .field { display:flex; flex-direction:column; gap:6px; }
-    label { color:#cbd5e1; font-weight:600; }
-    input[type=file],button,select { color:var(--text); background:#fff; border:1px solid #b9c0c8; border-radius:3px; padding:7px 8px; }
+    label { color:var(--text); font-weight:600; }
+    input[type=file],input[type=search],button,select { color:var(--text); background:#fff; border:1px solid #b9c0c8; border-radius:3px; padding:7px 8px; }
     button { cursor:pointer; }
     button:hover { border-color:var(--blue); }
     .file-picker { display:flex; align-items:center; gap:8px; min-height:48px; border:1px dashed #b9c0c8; background:#fff; padding:5px; transition:border-color .15s,background .15s; }
@@ -32,22 +32,31 @@
     .empty { min-height:300px; display:grid; place-items:center; color:var(--muted); padding:30px; text-align:center; background:#fff; }
     .controls { display:grid; grid-template-columns:auto 1fr auto auto; gap:10px; align-items:center; margin-top:12px; }
     input[type=range] { width:100%; accent-color:var(--blue); }
-    .time { font-variant-numeric:tabular-nums; color:#cbd5e1; white-space:nowrap; }
+    .time { font-variant-numeric:tabular-nums; color:var(--text); white-space:nowrap; }
     .timeline { position:relative; height:22px; margin:5px 0 2px; }
     .marker { position:absolute; top:5px; width:3px; height:12px; background:var(--yellow); border-radius:2px; transform:translateX(-1px); }
-    .marker:hover { background:white; }
+    .marker:hover { background:var(--blue); }
     .side { display:flex; flex-direction:column; gap:12px; max-height:calc(75vh + 90px); overflow:auto; }
     .status { padding:9px 10px; border-radius:3px; background:#f3f8f4; color:var(--green); border:1px solid #c8e2d0; }
     .status.warn { color:var(--yellow); }
     .status.error { color:var(--red); }
     .meta { color:var(--muted); word-break:break-word; }
+    .record-controls { display:grid; gap:8px; margin-bottom:10px; }
+    .record-controls [hidden] { display:none; }
+    .record-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); gap:6px; }
+    .record-filters input,.record-filters select { width:100%; min-width:0; }
     .record-list { display:flex; flex-direction:column; gap:6px; max-height:300px; overflow:auto; }
     .record { padding:8px 10px; background:var(--panel2); border:1px solid transparent; border-radius:3px; cursor:pointer; }
     .record:hover,.record.active { border-color:var(--blue); }
-    .record strong { display:block; color:#f8fafc; }
+    .record strong { display:block; color:var(--text); }
     .record small { color:var(--muted); }
     .badge { display:inline-block; padding:2px 6px; border-radius:3px; background:#e8f0fe; color:#174ea6; margin:2px 4px 2px 0; font-size:12px; }
     .badge.off { background:#fce8e6; color:#b42318; }
+    .badge.observed { background:#e6f4ea; color:var(--green); }
+    .badge.uncertain { background:#fff4d6; color:var(--yellow); }
+    .annotation-detail { overflow-wrap:anywhere; white-space:pre-wrap; }
+    .evidence { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; }
+    .evidence button { padding:2px 6px; color:#174ea6; font-variant-numeric:tabular-nums; }
     pre { white-space:pre-wrap; overflow:auto; font-size:12px; background:#f5f6f7; border:1px solid var(--line); padding:10px; border-radius:3px; max-height:260px; }
     .legend { color:var(--muted); font-size:12px; }
     @media (max-width:900px) { .layout { grid-template-columns:1fr; } .toolbar { grid-template-columns:1fr; } .side { max-height:none; } }
@@ -92,7 +101,20 @@
     <aside class="side">
       <div class="panel"><h2>Status</h2><div id="status" class="status">Waiting for input files</div><div id="fileMeta" class="meta"></div></div>
       <div class="panel"><h2>Current annotation</h2><div id="current"></div></div>
-      <div class="panel"><h2>Records</h2><div id="recordList" class="record-list"></div></div>
+      <div class="panel">
+        <h2>Records</h2>
+        <div class="record-controls">
+          <div class="field" id="datasetField" hidden>
+            <label for="datasetView">Dataset View</label>
+            <select id="datasetView"></select>
+          </div>
+          <div class="record-filters" id="recordFilters" hidden>
+            <input id="recordSearch" type="search" aria-label="Search records" placeholder="Search records">
+            <select id="recordStatus" aria-label="Filter records by status"></select>
+          </div>
+        </div>
+        <div id="recordList" class="record-list"></div>
+      </div>
       <div class="panel"><h2>Raw record</h2><pre id="raw">None</pre></div>
     </aside>
   </div>
@@ -103,12 +125,30 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
-  const state = { records: [], allRecords: [], videoUrl: null, labelName: '', videoName: '', duration: 0, selected: -1, lastActive: [], formatSummary: '' };
+  const views = [
+    ['actions','Actions'],
+    ['timeline_segments','Timeline segments'],
+    ['deferred_observations','Deferred observations']
+  ];
+  const timeFields = {
+    start_sec:['start_sec','start_time_sec','start_time','start','begin','begin_time','onset','start_timestamp','start_s','source_start_s'],
+    end_sec:['end_sec','end_time_sec','end_time','end','stop','finish','offset','end_timestamp','end_s','source_end_s'],
+    timestamp_sec:['timestamp_sec','timestamp','time_sec','time_s','time_seconds','timestamp_s'],
+    start_frame:['start_frame','startframe','frame_start','begin_frame'],
+    end_frame:['end_frame','endframe','frame_end','finish_frame'],
+    frame_index:['frame_index','frame_id','frame','image_id'],
+    source_fps:['source_fps','fps','frame_rate','framerate']
+  };
+  const state = {
+    records: [], allRecords: [], videoRecords: [], datasets: new Map(), media: {},
+    videoUrl: null, labelName: '', videoName: '', duration: 0, selected: null,
+    currentRows: [], currentMessage: '', formatSummary: ''
+  };
 
   function setStatus(text, kind='') { const el=$('status'); el.textContent=text; el.className='status '+kind; }
   function num(v, fallback=null) { const n=Number(v); return Number.isFinite(n) ? n : fallback; }
   function first(...xs) { return xs.find(x => x !== undefined && x !== null && x !== ''); }
-  function keyName(k) { return String(k).trim().toLowerCase().replace(/[\\s._-]+/g,''); }
+  function keyName(k) { return String(k).trim().toLowerCase().replace(/[\s._-]+/g,''); }
   function maybeJson(v) {
     if (typeof v !== 'string') return v;
     const s=v.trim(); if (!s || !/^[\[{]/.test(s)) return v;
@@ -155,6 +195,7 @@
     if (payload && Array.isArray(payload.samples)) return payload.samples;
     if (payload && Array.isArray(payload.instances)) return payload.instances;
     if (payload && Array.isArray(payload.labels)) return payload.labels;
+    if (payload && Array.isArray(payload.actions)) return payload.actions;
     if (payload && typeof payload === 'object') {
       const arrays=Object.values(payload).filter(Array.isArray).sort((a,b)=>b.length-a.length);
       if (arrays.length) return arrays[0];
@@ -162,27 +203,26 @@
     if (payload && typeof payload === 'object') return [payload];
     return [];
   }
-  function canonicalize(raw, index) {
+  function canonicalize(raw, index, media={}) {
     const r=(raw && typeof raw==='object') ? {...raw} : {label:String(raw)};
     const nested=(r.annotation && typeof r.annotation==='object') ? r.annotation : (r.attributes && typeof r.attributes==='object' ? r.attributes : {});
     const get=(aliases)=>first(field(r,aliases),field(nested,aliases));
-    if (!r.id && !r.sample_id && !r.annotation_id) r.id=String(index+1);
-    if (!r.source_media && !r.video) r.source_media=get(['source_media','video','video_path','video_file','filename','file','media_path','path']);
-    if (!r.time || typeof r.time!=='object') r.time={};
-    const timeFields={
-      start_sec:['start_sec','start_time_sec','start_time','start','begin','begin_time','onset','start_timestamp'],
-      end_sec:['end_sec','end_time_sec','end_time','end','stop','finish','offset','end_timestamp'],
-      timestamp_sec:['timestamp_sec','timestamp','time_sec','time_s','time_seconds'],
-      start_frame:['start_frame','startframe','frame_start','begin_frame'],
-      end_frame:['end_frame','endframe','frame_end','finish_frame'],
-      frame_index:['frame_index','frame_id','frame','image_id'],
-      source_fps:['source_fps','fps','frame_rate','framerate']
-    };
-    for (const [target,aliases] of Object.entries(timeFields)) if (r.time[target]===undefined) { const v=get(aliases); if (v!==null) r.time[target]=v; }
+    if (first(r.id,r.sample_id,r.annotation_id,r.action_id,r.segment_id)===undefined) r.id=String(index+1);
+    if (!r.source_media && !r.video) r.source_media=first(get(['source_media','video','video_path','video_file','filename','file','media_path','path']),r.media?.path,media.sourceMedia);
+    r.time=r.time && typeof r.time==='object' ? {...r.time} : {};
+    for (const [target,aliases] of Object.entries(timeFields)) {
+      if (r.time[target]!==undefined) continue;
+      const value=get(aliases);
+      if (value!==undefined) r.time[target]=value;
+    }
+    if (first(r.time.source_fps,r.time.fps,r.source_fps,r.fps)===undefined && media.fps!==undefined) r.time.source_fps=media.fps;
     if (!r.labels || typeof r.labels!=='object' || Array.isArray(r.labels)) {
       const labels={};
       const maps={action:['action','action_cls','activity','activity_label','step','step_label','class_name','class','category','label','text'],verb:['verb','verb_cls'],noun:['noun','noun_cls'],narration:['narration','description','caption'],dialogue:['dialogue','transcript']};
-      for (const [target,aliases] of Object.entries(maps)) { const v=get(aliases); if (v!==null) labels[target]=v; }
+      for (const [target,aliases] of Object.entries(maps)) {
+        const value=first(get(aliases),field(r.raw_action,aliases));
+        if (value!==undefined) labels[target]=value;
+      }
       r.labels=Object.keys(labels).length ? labels : (typeof r.labels==='string' ? {action:r.labels} : {});
     }
     if (!r.boxes) r.boxes=get(['boxes','bboxes','bbox','box','bounding_box','bounding_boxes','objects','detections']);
@@ -196,12 +236,14 @@
     return r;
   }
   function inferFormat(rows, name) {
-    const sample=rows.slice(0,30), keys=new Set(sample.flatMap(r=>Object.keys(r||{}).map(keyName)));
+    const sample=rows.slice(0,30);
+    const keys=new Set(sample.flatMap(r=>[r,r?.time,r?.raw_action,r?.raw_action && r?.evidence_frames?.[0]])
+      .flatMap(r=>Object.keys(r||{}).map(keyName)));
     const has=aliases=>aliases.some(a=>keys.has(keyName(a)));
     const parts=[];
-    if (has(['start_sec','start_time','start','begin','onset']) || has(['start_frame','frame_start'])) parts.push('start time');
-    if (has(['end_sec','end_time','end','stop','finish']) || has(['end_frame','frame_end'])) parts.push('end time');
-    if (has(['timestamp_sec','timestamp','frame_index','frame_id','frame'])) parts.push('timestamp/frame');
+    if (has(timeFields.start_sec) || has(timeFields.start_frame)) parts.push('start time');
+    if (has(timeFields.end_sec) || has(timeFields.end_frame)) parts.push('end time');
+    if (has(timeFields.timestamp_sec) || has(timeFields.frame_index)) parts.push('timestamp/frame');
     if (has(['action','activity','step','class','category','label','text','narration','dialogue'])) parts.push('label/text');
     if (has(['boxes','bboxes','bbox','box','objects','detections'])) parts.push('boxes');
     if (has(['relations','relationships','interactions'])) parts.push('relations');
@@ -223,17 +265,18 @@
     return { id:String(first(b.id,b.track_id,b.trackId,i+1)), label:String(first(b.label,b.category,b.name,'box')), xywh };
   }
   function normalizeTime(r, mediaFps) {
-    const t=(r && typeof r.time==='object') ? r.time : (r && typeof r.timestamp==='object' ? r.timestamp : {});
-    const fps=num(first(t.source_fps,t.fps,r.fps,mediaFps),null);
-    let start=num(first(t.start_sec,t.start,t.start_time,r.start_sec,r.start),null);
-    let end=num(first(t.end_sec,t.end,t.end_time,r.end_sec,r.end),null);
-    let stamp=num(first(t.timestamp_sec,t.timestamp,r.timestamp_sec,r.timestamp,timeValue(r)),null);
+    const t=r.time && typeof r.time==='object' ? r.time : (r.timestamp && typeof r.timestamp==='object' ? r.timestamp : {});
+    const fps=num(first(t.source_fps,t.fps,r.source_fps,r.fps,mediaFps),null);
+    let start=num(first(t.start_sec,t.start,t.start_time,t.start_s,t.source_start_s,r.start_sec,r.start,r.start_s,r.source_start_s),null);
+    let end=num(first(t.end_sec,t.end,t.end_time,t.end_s,t.source_end_s,r.end_sec,r.end,r.end_s,r.source_end_s),null);
+    let stamp=num(first(t.timestamp_sec,t.timestamp,t.timestamp_s,r.timestamp_sec,r.timestamp,r.timestamp_s,timeValue(r)),null);
     const startFrame=num(first(t.start_frame,t.startFrame,r.start_frame,r.startFrame),null);
     const endFrame=num(first(t.end_frame,t.endFrame,r.end_frame,r.endFrame),null);
     const frame=num(first(t.frame_index,t.frame,t.frame_id,r.frame_index,r.frame),null);
     if (start===null && startFrame!==null && fps) start=startFrame/fps;
     if (end===null && endFrame!==null && fps) end=(endFrame + (String(t.end_convention||'').toLowerCase()==='inclusive' ? 1 : 0))/fps;
     if (stamp===null && frame!==null && fps) stamp=frame/fps;
+    if (start===null && stamp===null && r.raw_action) stamp=num(first(r.evidence_frames?.[0]?.timestamp_s),null);
     const type=String(first(t.interval_type,r.interval_type,'')).toLowerCase();
     if (start!==null && end===null) end=start+(fps ? 1/fps : 0.04);
     if (start!==null && end!==null && end<start) [start,end]=[end,start];
@@ -247,10 +290,12 @@
     if (!r || typeof r!=='object') return null;
     return first(r.time_sec,r.timeSeconds,r.time_s);
   }
-  function textLabel(r) {
+  function textLabel(r, object) {
     const l=r.labels || r.label || {};
-    if (typeof l==='string') return l;
-    return String(first(l.action,l.step,l.narration,l.dialogue,l.text,l.class_name,l.class,r.action,r.label,'unnamed annotation'));
+    const label=first(typeof l==='string' ? l : undefined,l.action,l.step,l.text,l.class_name,l.class,r.action,r.label,r.raw_action?.label);
+    if (r.kind==='unknown' && label===undefined) return r.unknown_reason ? `[unknown · ${r.unknown_reason}]` : '[unknown]';
+    const text=String(first(object ? label : undefined,typeof l==='string' ? l : undefined,l.action,l.step,l.narration,l.dialogue,l.text,l.class_name,l.class,r.action,r.label,r.raw_action?.label,'unnamed annotation'));
+    return label!==undefined && object && !text.includes(object) ? `${text} · ${object}` : text;
   }
   function normalizeRecord(raw, index) {
     const r=(raw && typeof raw==='object') ? raw : { label:String(raw) };
@@ -261,7 +306,15 @@
     const labels=r.labels || r.label || {};
     const relations=Array.isArray(r.relations) ? r.relations : (Array.isArray(r.relationships) ? r.relationships : []);
     const time=normalizeTime(r, null);
-    return { raw:r, index, id:String(first(r.sample_id,r.id,r.annotation_id,index+1)), sourceMedia:String(first(r.source_media,r.video,r.media&&r.media.path,'')), text:textLabel(r), labels, boxes, relations, time, supervision:r.supervision||{} };
+    const object=[r.object,r.raw_action?.object].find(value=>typeof value==='string' && value.trim())?.trim();
+    return {
+      raw:r, id:String(first(r.sample_id,r.id,r.annotation_id,r.action_id,r.segment_id,index+1)),
+      sourceMedia:String(first(r.source_media,r.video,r.media?.path)??''),
+      text:textLabel(r,object), labels, boxes, relations, time, supervision:r.supervision||{},
+      object, description:first(r.description,labels.narration,r.raw_action?.description),
+      status:first(r.status,r.raw_action?.status,r.kind==='unknown' ? 'unknown' : undefined),
+      reason:r.reason, warnings:r.warnings
+    };
   }
   function recordPosition(rec) {
     if (rec.time.mode==='interval') return rec.time.start;
@@ -280,9 +333,12 @@
   function color(s) { let h=0; for (const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0; return `hsl(${h%360} 85% 62%)`; }
   function resizeCanvas() { if (!video.videoWidth) return; canvas.width=video.videoWidth; canvas.height=video.videoHeight; draw(); }
   function draw() {
-    if (!video.videoWidth) return;
+    if (!video.videoWidth) {
+      renderCurrent([]);
+      return;
+    }
     ctx.clearRect(0,0,canvas.width,canvas.height);
-    const active=state.records.filter(r=>activeAt(r,video.currentTime)); state.lastActive=active;
+    const active=state.records.filter(r=>activeAt(r,video.currentTime));
     for (const r of active) {
       for (const [i,b] of r.boxes.entries()) {
         const [x,y,w,h]=b.xywh; const c=color(b.label||i); ctx.strokeStyle=c; ctx.lineWidth=Math.max(2,canvas.width/600); ctx.strokeRect(x,y,w,h);
@@ -305,13 +361,39 @@
   }
   function renderCurrent(active) {
     const el=$('current');
-    if (!state.records.length) { el.innerHTML='<p>No annotations.</p>'; return; }
-    const rows=active.length ? active : (state.selected>=0 ? [state.records[state.selected]] : []);
-    if (!rows.length) { el.innerHTML='<p>No annotation matches the current time.</p>'; $('raw').textContent='None'; return; }
+    const selected=state.selected;
+    const rows=selected && (!active.length || active.includes(selected))
+      ? [selected,...active.filter(r=>r!==selected)] : active;
+    const message=state.records.length ? 'No annotation matches the current time.' : 'No annotations.';
+    if (message===state.currentMessage && rows.length===state.currentRows.length
+      && rows.every((row,i)=>row===state.currentRows[i])) return;
+    state.currentRows=rows;
+    state.currentMessage=message;
+    if (!rows.length) { el.innerHTML=`<p>${message}</p>`; $('raw').textContent='None'; return; }
     el.innerHTML=rows.map(r=>{
       const t=r.time.mode==='interval' ? `[${r.time.start.toFixed(3)}, ${r.time.end.toFixed(3)}) s` : r.time.mode==='timestamp' ? `timestamp=${r.time.stamp.toFixed(3)} s` : 'video-level';
-      const masks=Object.entries(r.supervision).filter(([,v])=>v).map(([k])=>`<span class="badge">${k}</span>`).join('');
-      return `<strong>${escapeHtml(r.text)}</strong><div class="meta">${escapeHtml(r.id)} · ${t}</div><div>${masks||'<span class="badge off">No supervision mask</span>'}</div><div class="meta">boxes=${r.boxes.length}, relations=${r.relations.length}</div>`;
+      const masks=Object.entries(r.supervision).filter(([,v])=>v).map(([k])=>`<span class="badge">${escapeHtml(k)}</span>`).join('');
+      const statuses=Object.entries({status:r.status,boundary_status:r.raw.boundary_status,review_status:r.raw.review_status})
+        .filter(([,value])=>first(value)!==undefined)
+        .map(([name,value])=>{
+          const tone=value==='observed' ? ' observed' : value==='uncertain' ? ' uncertain' : '';
+          return `<span class="badge${tone}">${name}: ${escapeHtml(value)}</span>`;
+        }).join('');
+      const warnings=Array.isArray(r.warnings) ? r.warnings : [r.warnings];
+      const details=[r.description,r.reason,...warnings].filter(value=>typeof value==='string' && value.trim());
+      const paragraphs=[...new Set(details)].map(value=>`<p class="annotation-detail">${escapeHtml(value)}</p>`).join('');
+      const frames=Array.isArray(r.raw.evidence_frames) ? r.raw.evidence_frames : [];
+      const evidence=frames.map(frame=>{
+        const seconds=num(first(frame?.timestamp_s),null);
+        if (seconds===null || seconds<0) return '';
+        const label=Number.isInteger(seconds) ? seconds.toFixed(1) : seconds;
+        return `<button type="button" data-timestamp="${seconds}" title="${escapeHtml(first(frame.frame_id,'Seek to evidence frame'))}">${label}s</button>`;
+      }).join('');
+      return `<strong>${escapeHtml(r.text)}</strong><div class="meta">${escapeHtml(r.id)} · ${t}</div>
+        ${statuses ? `<div>${statuses}</div>` : ''}${paragraphs}
+        ${evidence ? `<div class="evidence">${evidence}</div>` : ''}
+        <div>${masks||'<span class="badge off">No supervision mask</span>'}</div>
+        <div class="meta">boxes=${r.boxes.length}, relations=${r.relations.length}</div>`;
     }).join('<hr>');
     $('raw').textContent=JSON.stringify(rows[0].raw,null,2);
   }
@@ -321,9 +403,16 @@
       const t=r.time.mode==='interval' ? `${r.time.start.toFixed(2)}–${r.time.end.toFixed(2)}s` : r.time.mode==='timestamp' ? `${r.time.stamp.toFixed(2)}s` : 'video-level';
       return `<div class="record" data-index="${i}"><strong>${escapeHtml(r.text)}</strong><small>${escapeHtml(r.id)} · ${t}</small></div>`;
     }).join('');
-    $('recordList').querySelectorAll('.record').forEach(el=>el.addEventListener('click',()=>{ const i=Number(el.dataset.index); state.selected=i; if (recordPosition(state.records[i])!==null) video.currentTime=recordPosition(state.records[i]); draw(); highlightList(); }));
+    $('recordList').querySelectorAll('.record').forEach(el=>el.addEventListener('click',()=>{
+      state.selected=state.records[Number(el.dataset.index)];
+      const position=recordPosition(state.selected);
+      if (position!==null) video.currentTime=position;
+      draw();
+      highlightList();
+    }));
+    highlightList();
   }
-  function highlightList() { $('recordList').querySelectorAll('.record').forEach((el,i)=>el.classList.toggle('active',i===state.selected)); }
+  function highlightList() { $('recordList').querySelectorAll('.record').forEach((el,i)=>el.classList.toggle('active',state.records[i]===state.selected)); }
   function renderTimeline() {
     const el=$('timeline'); el.innerHTML=''; if (!state.duration) return;
     for (const r of state.records) { const p=recordPosition(r); if (p===null) continue; const marker=document.createElement('span'); marker.className='marker'; marker.style.left=`${Math.max(0,Math.min(100,p/state.duration*100))}%`; marker.title=`${r.text} @ ${p.toFixed(3)}s`; marker.onclick=()=>video.currentTime=p; el.appendChild(marker); }
@@ -335,21 +424,70 @@
     else {
       try { payload=JSON.parse(text); } catch (_) { payload=parseJsonl(text); }
     }
-    const raw=unwrap(payload); if (!raw.length) throw new Error('No recognizable records were found in the annotation file');
-    state.formatSummary=inferFormat(raw,name);
-    state.allRecords=raw.map((row,i)=>normalizeRecord(canonicalize(row,i),i)).sort((a,b)=>(recordPosition(a)??-1)-(recordPosition(b)??-1)); state.labelName=name; state.selected=-1;
-    applyVideoFilter(); $('fileMeta').textContent=`Annotation file: ${name}`; draw();
+    const datasets=new Map(views.filter(([key])=>Array.isArray(payload?.[key]))
+      .map(([key])=>[key,payload[key]]));
+    const multiView=datasets.has('actions') && datasets.size>1;
+    const raw=multiView ? datasets.get('actions') : unwrap(payload);
+    if (!raw.length && !multiView) throw new Error('No recognizable records were found in the annotation file');
+    state.datasets=multiView ? datasets : new Map();
+    state.media={
+      sourceMedia:first(payload?.video?.path,payload?.video?.source_path),
+      fps:first(payload?.video?.source_frame_rate)
+    };
+    state.labelName=name;
+    $('datasetField').hidden=!multiView;
+    $('datasetView').innerHTML=views.filter(([key])=>state.datasets.has(key))
+      .map(([key,label])=>`<option value="${key}">${label} (${datasets.get(key).length})</option>`).join('');
+    $('datasetView').value=multiView ? 'actions' : '';
+    $('recordFilters').hidden=false;
+    $('recordSearch').value='';
+    $('recordStatus').value='';
+    $('fileMeta').textContent=`Annotation file: ${name}`;
+    loadDataset(raw);
+  }
+  function loadDataset(rows) {
+    state.formatSummary=inferFormat(rows,state.labelName);
+    state.allRecords=rows.map((row,i)=>normalizeRecord(canonicalize(row,i,state.media),i))
+      .sort((a,b)=>(recordPosition(a)??-1)-(recordPosition(b)??-1));
+    applyVideoFilter();
   }
   function basename(path) { return String(path||'').split(/[\\/]/).pop().toLowerCase(); }
   function applyVideoFilter() {
     const wanted=basename(state.videoName);
     const matched=wanted ? state.allRecords.filter(r=>basename(r.sourceMedia)===wanted) : [];
-    state.records=matched.length ? matched : state.allRecords.slice(); state.selected=-1;
-    renderList(); renderTimeline();
-    if (!state.allRecords.length) setStatus('The annotation file contains no records','error');
-    else if (wanted && matched.length) setStatus(`Detected: ${state.formatSummary}; matched ${matched.length}/${state.allRecords.length} records`,'');
-    else if (wanted) setStatus(`Detected: ${state.formatSummary}; no filename match, showing all ${state.records.length} records`,'warn');
-    else setStatus(`Detected: ${state.formatSummary}; loaded ${state.records.length} records`,'');
+    state.videoRecords=matched.length ? matched : state.allRecords;
+    state.selected=null;
+    const select=$('recordStatus'), previous=select.value;
+    const statuses=[...new Set(state.videoRecords.map(r=>r.status).filter(value=>typeof value==='string'))].sort();
+    select.innerHTML='<option value="">All statuses</option>'+statuses
+      .map(value=>`<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+    select.value=statuses.includes(previous) ? previous : '';
+    applyRecordFilters();
+  }
+  function applyRecordFilters() {
+    const query=$('recordSearch').value.trim().toLowerCase();
+    const status=$('recordStatus').value;
+    state.records=state.videoRecords.filter(r=>{
+      if (status && r.status!==status) return false;
+      return !query || [r.text,r.object,r.description,r.labels.narration,r.id]
+        .some(value=>String(value??'').toLowerCase().includes(query));
+    });
+    if (!state.records.includes(state.selected)) state.selected=null;
+    renderList();
+    renderTimeline();
+    const total=state.allRecords.length, count=state.videoRecords.length;
+    if (!state.labelName) {
+      setStatus('Waiting for annotation file');
+    } else if (!total) {
+      setStatus('The selected dataset contains no records','warn');
+    } else {
+      const wanted=basename(state.videoName);
+      const matched=wanted && basename(state.videoRecords[0].sourceMedia)===wanted;
+      const summary=matched ? `matched ${count}/${total} records`
+        : wanted ? `no filename match, using all ${count} records` : `loaded ${count} records`;
+      const showing=query || status ? ` · showing ${state.records.length}/${count} records` : '';
+      setStatus(`Detected: ${state.formatSummary}; ${summary}${showing}`,wanted && !matched ? 'warn' : '');
+    }
     draw();
   }
   function loadVideoFile(file) { if (!file) return; $('videoName').textContent=file.name; if (state.videoUrl) URL.revokeObjectURL(state.videoUrl); state.videoUrl=URL.createObjectURL(file); state.videoName=file.name; video.src=state.videoUrl; video.hidden=false; canvas.hidden=false; $('empty').hidden=true; $('fileMeta').textContent=`Video file: ${file.name}`; applyVideoFilter(); setStatus('Reading video metadata…'); }
@@ -362,6 +500,19 @@
   }
   $('videoButton').onclick=e=>{ e.stopPropagation(); $('videoFile').click(); }; $('labelButton').onclick=e=>{ e.stopPropagation(); $('labelFile').click(); };
   setupDropZone('videoDrop','videoFile',loadVideoFile); setupDropZone('labelDrop','labelFile',loadLabelFile);
+  $('datasetView').addEventListener('change',e=>{
+    const rows=state.datasets.get(e.target.value);
+    if (rows) loadDataset(rows);
+  });
+  $('recordSearch').addEventListener('input',applyRecordFilters);
+  $('recordStatus').addEventListener('change',applyRecordFilters);
+  $('current').addEventListener('click',e=>{
+    const button=e.target.closest('button[data-timestamp]');
+    if (button) {
+      video.currentTime=Number(button.dataset.timestamp);
+      draw();
+    }
+  });
   video.addEventListener('loadedmetadata',()=>{ state.duration=video.duration||0; $('scrubber').max=state.duration; $('scrubber').disabled=false; $('clock').textContent=`00:00.000 / ${fmt(state.duration)}`; resizeCanvas(); applyVideoFilter(); });
   video.addEventListener('loadeddata',resizeCanvas); video.addEventListener('resize',resizeCanvas);
   video.addEventListener('timeupdate',()=>{ $('scrubber').value=video.currentTime; $('clock').textContent=`${fmt(video.currentTime)} / ${fmt(video.duration)}`; draw(); });

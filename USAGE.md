@@ -4,11 +4,15 @@ Open `unified_player.html`, choose one video file and one JSON, JSONL, CSV, or T
 
 The player runs entirely in the browser. Annotation files are read locally and no server is required.
 
+For a `machine-draft` action discovery JSON, the player opens **Actions** by default. Use **Dataset View** in **Records** to inspect **Timeline segments** or **Deferred observations**, when available. The player uses the draft's video path and frame rate as fallbacks for records missing that metadata.
+
+Use the read-only **Search records** and status filters to narrow the list, timeline markers, and playback overlay. Select a record to jump to its start or timestamp. **Current annotation** displays available status, review details, and evidence timestamps. Select an evidence timestamp to seek to that frame.
+
 ## Supported fields
 
-- Temporal intervals: `time.start_sec` and `time.end_sec`.
+- Temporal intervals: `time.start_sec` and `time.end_sec`, `start_s` and `end_s`, or `source_start_s` and `source_end_s`. The start is inclusive and the end is exclusive.
 - Frame indices with `fps` or `source_fps`.
-- Sparse timestamps: `timestamp_sec`, `timestamp`, or `frame_index`.
+- Sparse timestamps: `timestamp_sec`, `timestamp_s`, `timestamp`, or `frame_index`. Deferred observations can use their first evidence frame's `timestamp_s`.
 - Text labels: `labels.action`, `labels.step`, `labels.narration`, and `labels.dialogue`.
 - Boxes: `xywh`, `bbox`, or `x`, `y`, `width`, and `height`.
 - Relations: `hand`/`obj`, `from`/`to`, or `subject`/`object`.
